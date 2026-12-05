@@ -57,7 +57,7 @@
     }
     .indices-inner {
       max-width: 1500px; margin: 0 auto; display: flex; flex-wrap: wrap;
-      align-items: center; gap: 10px 24px;
+      align-items: center; justify-content: center; gap: 10px 26px;
     }
     .idx-flag { font-size: 14px; display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
     .idx-item { display: inline-flex; align-items: baseline; gap: 7px; white-space: nowrap; }
@@ -245,7 +245,6 @@
   <!-- TOP US MARKET INDICES BAR (Dow, Nasdaq, S&P 500) -->
   <div class="indices-bar">
     <div id="indicesInner" class="indices-inner">
-      <span class="idx-flag">🇺🇸</span>
       <span style="color:var(--muted); font-size:12px;">正在載入美股三大指數...</span>
     </div>
   </div>
@@ -1494,7 +1493,8 @@
             const pctStr = sign + Number(idx.change_pct).toFixed(2) + '%';
             return `<span class="idx-item"><span class="idx-name">${idx.name}</span><span class="idx-nums ${cls}">${priceStr} ${chgStr} ${pctStr}</span></span>`;
           }).join('');
-          el.innerHTML = `<span class="idx-flag">🇺🇸</span>${itemsHtml}`;
+          const usFlagSvg = `<svg width="20" height="14" viewBox="0 0 20 14" style="border-radius:2px;flex-shrink:0;" aria-label="US"><rect width="20" height="14" fill="#b22234"/><path d="M0 2h20M0 4.6h20M0 7.2h20M0 9.8h20M0 12.4h20" stroke="#fff" stroke-width="1.1"/><rect width="8.5" height="7.6" fill="#3c3b6e"/></svg>`;
+          el.innerHTML = `<span class="idx-flag">${usFlagSvg}</span>${itemsHtml}`;
         })
         .catch(() => {});
     }
