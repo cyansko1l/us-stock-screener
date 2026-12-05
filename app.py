@@ -120,9 +120,17 @@ class ScreenerHTTPHandler(BaseHTTPRequestHandler):
                 return
             with open(filepath, "r", encoding="utf-8") as f:
                 html = f.read()
+            extra_head = []
             if GOOGLE_SITE_VERIFICATION:
-                tag = f'<meta name="google-site-verification" content="{GOOGLE_SITE_VERIFICATION}" />'
-                html = html.replace("</head>", f"  {tag}\n</head>", 1)
+                extra_head.append(
+                    f'  <meta name="google-site-verification" content="{GOOGLE_SITE_VERIFICATION}" />'
+                )
+            if ADSENSE_CLIENT_ID:
+                extra_head.append(
+                    f'  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={ADSENSE_CLIENT_ID}" crossorigin="anonymous"></script>'
+                )
+            if extra_head:
+                html = html.replace("</head>", "\n".join(extra_head) + "\n</head>", 1)
             raw = html.encode("utf-8")
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "text/html; charset=utf-8")
