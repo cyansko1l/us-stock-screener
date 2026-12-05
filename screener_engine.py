@@ -1,3 +1,4 @@
+import io
 import json
 import math
 import os
@@ -20,6 +21,7 @@ if VCP_CORE_DIR not in sys.path:
     sys.path.insert(0, VCP_CORE_DIR)
 
 import pandas as pd
+import requests
 import yfinance as yf
 from yfinance import EquityQuery
 
@@ -658,6 +660,146 @@ class ScreenerManager:
         self._spy_cache = (now, hist)
         return hist
 
+    def _fetch_universe_nasdaq(
+        self,
+        sector: str,
+        min_price: float,
+        min_market_cap_b: float,
+        min_avg_vol: int,
+        max_stocks: int = 350,
+    ) -> dict[str, dict]:
+        """Primary cloud-safe US stock universe from NASDAQ official public screener (NYSE/NASDAQ/AMEX only, no OTC)."""
+        sector_map = {
+            "Technology": "Technology",
+            "Health Care": "Healthcare",
+            "Healthcare": "Healthcare",
+            "Finance": "Financial Services",
+            "Financial Services": "Financial Services",
+            "Consumer Discretionary": "Consumer Cyclical",
+            "Consumer Cyclical": "Consumer Cyclical",
+            "Consumer Staples": "Consumer Defensive",
+            "Consumer Defensive": "Consumer Defensive",
+            "Telecommunications": "Communication Services",
+            "Communication Services": "Communication Services",
+            "Industrials": "Industrials",
+            "Energy": "Energy",
+            "Basic Materials": "Basic Materials",
+            "Real Estate": "Real Estate",
+            "Utilities": "Utilities",
+        }
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+            "Accept": "application/json, text/plain, */*",
+        }
+        resp = requests.get(
+            "https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=10000&download=true",
+            headers=headers,
+            timeout=25,
+        )
+        resp.raise_for_status()
+        rows = resp.json().get("data", {}).get("rows", []) or []
+
+        parsed = []
+        min_mcap_val = min_market_cap_b * 1e9
+        for item in rows:
+            sym = str(item.get("symbol", "")).strip().upper()
+            if not sym or "/" in sym or "^" in sym or "." in sym or len(sym) > 5:
+                continue
+            try:
+                price = float(str(item.get("lastsale", "0")).replace("$", "").replace(",", "").strip() or 0)
+            except ValueError:
+                price = 0.0
+            try:
+                mcap = float(str(item.get("marketCap", "0")).replace(",", "").strip() or 0)
+            except ValueError:
+                mcap = 0.0
+            try:
+                vol = int(float(str(item.get("volume", "0")).replace(",", "").strip() or 0))
+            except ValueError:
+                vol = 0
+
+            raw_sec = str(item.get("sector", "")).strip()
+            norm_sec = sector_map.get(raw_sec, raw_sec or "Unknown")
+
+            if sector and sector != "All" and norm_sec.lower() != sector.lower():
+                continue
+            if min_price > 0 and price < min_price:
+                continue
+            if min_mcap_val > 0 and mcap < min_mcap_val:
+                continue
+            # Use 0.5x cushion on single-day volume so 50d avg vol filter does exact check later
+            if min_avg_vol > 0 and vol < int(min_avg_vol * 0.5):
+                continue
+
+            parsed.append(
+                (
+                    mcap,
+                    sym,
+                    {
+                        "name": str(item.get("name", sym)).replace(" Common Stock", "").strip(),
+                        "sector": norm_sec,
+                        "industry": str(item.get("industry", "")).strip(),
+                        "market_cap": mcap,
+                        "avg_vol_3m": vol,
+                    },
+                )
+            )
+
+        parsed.sort(key=lambda x: x[0], reverse=True)
+        meta: dict[str, dict] = {}
+        for _, sym, info in parsed[:max_stocks]:
+            meta[sym] = info
+        return meta
+
+    def _fetch_universe_wiki(self, sector: str, max_stocks: int = 350) -> dict[str, dict]:
+        """Ultimate fallback: S&P 500 + S&P 400 MidCap from Wikipedia."""
+        gics_map = {
+            "Information Technology": "Technology",
+            "Health Care": "Healthcare",
+            "Financials": "Financial Services",
+            "Consumer Discretionary": "Consumer Cyclical",
+            "Consumer Staples": "Consumer Defensive",
+            "Communication Services": "Communication Services",
+            "Industrials": "Industrials",
+            "Energy": "Energy",
+            "Materials": "Basic Materials",
+            "Real Estate": "Real Estate",
+            "Utilities": "Utilities",
+        }
+        headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+        meta: dict[str, dict] = {}
+        for url in (
+            "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies",
+            "https://en.wikipedia.org/wiki/List_of_S%26P_400_companies",
+        ):
+            try:
+                r = requests.get(url, headers=headers, timeout=20)
+                r.raise_for_status()
+                df = pd.read_html(io.StringIO(r.text))[0]
+                sym_col = "Symbol" if "Symbol" in df.columns else df.columns[0]
+                name_col = "Security" if "Security" in df.columns else df.columns[1]
+                sec_col = "GICS Sector" if "GICS Sector" in df.columns else None
+                for _, row in df.iterrows():
+                    sym = str(row[sym_col]).strip().replace(".", "-")
+                    if not sym or sym == "nan" or sym in meta:
+                        continue
+                    raw_sec = str(row.get(sec_col, "Unknown")) if sec_col else "Unknown"
+                    norm_sec = gics_map.get(raw_sec, raw_sec)
+                    if sector and sector != "All" and norm_sec.lower() != sector.lower():
+                        continue
+                    meta[sym] = {
+                        "name": str(row.get(name_col, sym)),
+                        "sector": norm_sec,
+                        "industry": "",
+                        "market_cap": 10e9,
+                        "avg_vol_3m": 1_000_000,
+                    }
+                    if len(meta) >= max_stocks:
+                        return meta
+            except Exception:
+                continue
+        return meta
+
     def _fetch_universe(
         self,
         sector: str,
@@ -666,51 +808,67 @@ class ScreenerManager:
         min_avg_vol: int,
         max_stocks: int = 350,
     ) -> dict[str, dict]:
-        conds = [
-            EquityQuery("eq", ["region", "us"]),
-            EquityQuery("is-in", ["exchange", "NYQ", "NMS", "NGM", "NCM", "ASE", "PCX", "BTS"]),
-        ]
-        if sector and sector != "All":
-            conds.append(EquityQuery("eq", ["sector", sector]))
-        if min_market_cap_b > 0:
-            conds.append(EquityQuery("gte", ["intradaymarketcap", min_market_cap_b * 1e9]))
-        if min_price > 0:
-            conds.append(EquityQuery("gte", ["intradayprice", min_price]))
-        if min_avg_vol > 0:
-            conds.append(EquityQuery("gte", ["avgdailyvol3m", min_avg_vol]))
+        # Tier 1: NASDAQ Official Public Screener (cloud-safe, zero HTTP 401, excludes OTC)
+        try:
+            meta = self._fetch_universe_nasdaq(sector, min_price, min_market_cap_b, min_avg_vol, max_stocks)
+            if meta:
+                return meta
+        except Exception:
+            pass
 
-        q = EquityQuery("and", conds) if len(conds) > 1 else conds[0]
-        meta: dict[str, dict] = {}
-        offset = 0
-        page_size = 250
-        while len(meta) < max_stocks:
-            res = yf.screen(
-                q,
-                size=page_size,
-                offset=offset,
-                sortField="intradaymarketcap",
-                sortAsc=False,
-            )
-            quotes = res.get("quotes", [])
-            if not quotes:
-                break
-            for item in quotes:
-                sym = item.get("symbol", "")
-                if not sym or "." in sym or "^" in sym:
-                    continue
-                meta[sym] = {
-                    "name": item.get("shortName") or item.get("longName") or sym,
-                    "sector": item.get("sector") or (sector if sector != "All" else "Unknown"),
-                    "industry": item.get("industry", ""),
-                    "market_cap": item.get("marketCap", 0) or 0,
-                    "avg_vol_3m": item.get("averageDailyVolume3Month", 0) or 0,
-                }
-                if len(meta) >= max_stocks:
+        # Tier 2: Yahoo Finance EquityQuery (works on residential IPs)
+        try:
+            conds = [
+                EquityQuery("eq", ["region", "us"]),
+                EquityQuery("is-in", ["exchange", "NYQ", "NMS", "NGM", "NCM", "ASE", "PCX", "BTS"]),
+            ]
+            if sector and sector != "All":
+                conds.append(EquityQuery("eq", ["sector", sector]))
+            if min_market_cap_b > 0:
+                conds.append(EquityQuery("gte", ["intradaymarketcap", min_market_cap_b * 1e9]))
+            if min_price > 0:
+                conds.append(EquityQuery("gte", ["intradayprice", min_price]))
+            if min_avg_vol > 0:
+                conds.append(EquityQuery("gte", ["avgdailyvol3m", min_avg_vol]))
+
+            q = EquityQuery("and", conds) if len(conds) > 1 else conds[0]
+            meta = {}
+            offset = 0
+            page_size = 250
+            while len(meta) < max_stocks:
+                res = yf.screen(
+                    q,
+                    size=page_size,
+                    offset=offset,
+                    sortField="intradaymarketcap",
+                    sortAsc=False,
+                )
+                quotes = res.get("quotes", [])
+                if not quotes:
                     break
-            if len(quotes) < page_size:
-                break
-            offset += page_size
-        return meta
+                for item in quotes:
+                    sym = item.get("symbol", "")
+                    if not sym or "." in sym or "^" in sym:
+                        continue
+                    meta[sym] = {
+                        "name": item.get("shortName") or item.get("longName") or sym,
+                        "sector": item.get("sector") or (sector if sector != "All" else "Unknown"),
+                        "industry": item.get("industry", ""),
+                        "market_cap": item.get("marketCap", 0) or 0,
+                        "avg_vol_3m": item.get("averageDailyVolume3Month", 0) or 0,
+                    }
+                    if len(meta) >= max_stocks:
+                        break
+                if len(quotes) < page_size:
+                    break
+                offset += page_size
+            if meta:
+                return meta
+        except Exception:
+            pass
+
+        # Tier 3: Wikipedia S&P 500 + S&P 400 fallback
+        return self._fetch_universe_wiki(sector, max_stocks=max_stocks)
 
     def _get_histories_batch(
         self,
