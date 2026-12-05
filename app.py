@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+"""
+US Stock VCP Real-Time Web Screener
+Run: python app.py [--port 8765] [--no-browser]
+"""
+
+import argparse
+import csv
+import io
+import json
+import os
+import threading
+import webbrowser
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+from screener_engine import SECTORS, ScreenerManager
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+STATIC_DIR = os.path.join(BASE_DIR, "static")
+
+ADSENSE_CLIENT_ID = os.environ.get("ADSENSE_CLIENT_ID", "").strip()
+ADSENSE_SLOT_TOP = os.environ.get("ADSENSE_SLOT_TOP", "").strip()
+ADSENSE_SLOT_BOTTOM = os.environ.get("ADSENSE_SLOT_BOTTOM", "").strip()
+PUBLIC_MODE = os.environ.get("PUBLIC_MODE", "0").strip() in ("1", "true", "yes")
+SCAN_INTERVAL_MINUTES = int(os.environ.get("SCAN_INTERVAL_MINUTES", "30" if PUBLIC_MODE else "0"))
+DEFAULT_SCAN_SIZE = int(os.environ.get("DEFAULT_SCAN_SIZE", "500"))
+
+MANAGER = ScreenerManager()
+
+
+class ScreenerHTTPHandler(BaseHTTPRequestHandler):
+    def log_message(self, format, *args):
+        # Quiet clean logs
+        pass
+
+    def _send_json(self, payload: dict, status: int = 200) -> None:
+        raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def _send_file(self, filepath: str, content_type: str) -> None:
+        if not os.path.isfile(filepath):
+            self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+            return
+        with open(filepath, "rb") as f:
+            raw = f.read()
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def _client_ip(self) -> str:
+        xff = self.headers.get("X-Forwarded-For", "")
+        if xff:
+            return xff.split(",")[0].strip()
+        return self.client_address[0] if self.client_address else "unknown"
+
+    def do_GET(self) -> None:
+        parsed = urlparse(self.path)
+        path = parsed.path
+        qs = parse_qs(parsed.query)
+
+        if path == "/health":
+            self._send_json({"ok": True, "public_mode": PUBLIC_MODE})
+            return
+
+        if path == "/ads.txt":
+            if ADSENSE_CLIENT_ID:
+                pub = ADSENSE_CLIENT_ID.replace("ca-", "")
+                txt = f"google.com, {pub}, DIRECT, f08c47fec0942fa0\n".encode("utf-8")
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Content-Length", str(len(txt)))
+                self.end_headers()
+                self.wfile.write(txt)
+                return
+            self.send_error(HTTPStatus.NOT_FOUND, "ads.txt not configured")
+            return
+
+        if path in ("/", "/index.html"):
+            self._send_file(os.path.join(STATIC_DIR, "index.html"), "text/html; charset=utf-8")
+            return
+
+        if path == "/api/meta":
+            self._send_json(
+                {
+                    "sectors": SECTORS,
+                    "public_mode": PUBLIC_MODE,
+                    "adsense": {
+                        "client_id": ADSENSE_CLIENT_ID,
+                        "slot_top": ADSENSE_SLOT_TOP,
+                        "slot_bottom": ADSENSE_SLOT_BOTTOM,
+                    },
+                }
+            )
+            return
+
+        if path == "/api/scan/status":
+            self._send_json(MANAGER.get_status())
+            return
+
+        if path.startswith("/api/analyze/"):
+            sym = path.split("/api/analyze/", 1)[1].strip("/")
+            if not sym:
+                self._send_json({"error": "請輸入美股代號"}, status=400)
+                return
+            if not MANAGER.check_rate_limit(self._client_ip(), max_per_min=15):
+                self._send_json({"error": "查詢過於頻繁，請稍候 1 分鐘再試。"}, status=429)
+                return
+            force = qs.get("refresh", ["0"])[0] in ("1", "true", "yes")
+            try:
+                data = MANAGER.analyze_single_ticker(sym, force_refresh=force)
+                self._send_json(data)
+            except ValueError as e:
+                self._send_json({"error": str(e)}, status=404)
+            except Exception as e:
+                self._send_json({"error": f"分析失敗：{e}"}, status=500)
+            return
+
+        if path.startswith("/api/chart/"):
+            sym = path.split("/api/chart/", 1)[1].strip("/")
+            if not sym:
+                self._send_json({"error": "Missing symbol"}, status=400)
+                return
+            try:
+                data = MANAGER.get_chart_data(sym)
+                self._send_json(data)
+            except Exception as e:
+                self._send_json({"error": str(e)}, status=500)
+            return
+
+        if path == "/api/export.csv":
+            state = MANAGER.get_status()
+            rows = state.get("results", [])
+            buf = io.StringIO()
+            fieldnames = [
+                "symbol", "company_name", "sector", "price", "market_cap_b",
+                "avg_vol_m", "dollar_vol_m", "rs_rank", "weighted_rs",
+                "stage", "stage_label", "stage2_passed", "trend_score", "composite_score", "rating",
+                "execution_state", "valid_vcp", "focus", "setup_type",
+                "pivot_price", "dist_to_pivot_pct", "stop_price", "risk_pct",
+                "dry_up_ratio", "breakout_today", "pct_from_52w_high",
+                "ema9", "ema21", "ema50", "ema200", "ema240", "ema_perfect_bull",
+            ]
+            writer = csv.DictWriter(buf, fieldnames=fieldnames, extrasaction="ignore")
+            writer.writeheader()
+            for r in rows:
+                writer.writerow(r)
+            raw = ("\ufeff" + buf.getvalue()).encode("utf-8")
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/csv; charset=utf-8")
+            self.send_header("Content-Disposition", 'attachment; filename="vcp_screener_results.csv"')
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+            return
+
+        self.send_error(HTTPStatus.NOT_FOUND, "Not found")
+
+    def do_POST(self) -> None:
+        parsed = urlparse(self.path)
+        if parsed.path == "/api/scan/start":
+            length = int(self.headers.get("Content-Length", "0"))
+            body = self.rfile.read(length) if length > 0 else b"{}"
+            try:
+                params = json.loads(body.decode("utf-8"))
+            except Exception:
+                params = {}
+            started = MANAGER.start_scan(params)
+            if not started:
+                self._send_json({"started": False, "message": "已有掃描正在進行中"}, status=409)
+                return
+            self._send_json({"started": True})
+            return
+
+        self.send_error(HTTPStatus.NOT_FOUND, "Not found")
+
+
+def main() -> None:
+    default_port = int(os.environ.get("PORT", "8765"))
+    default_host = os.environ.get("HOST", "0.0.0.0" if PUBLIC_MODE or os.environ.get("PORT") else "127.0.0.1")
+
+    parser = argparse.ArgumentParser(description="US Stock VCP Web Screener")
+    parser.add_argument("--host", default=default_host, help="Bind host")
+    parser.add_argument("--port", type=int, default=default_port, help="Port")
+    parser.add_argument("--no-browser", action="store_true", help="Do not auto-open browser")
+    args = parser.parse_args()
+
+    if SCAN_INTERVAL_MINUTES > 0:
+        MANAGER.start_background_scheduler(
+            interval_minutes=SCAN_INTERVAL_MINUTES,
+            default_size=DEFAULT_SCAN_SIZE,
+        )
+
+    server = ThreadingHTTPServer((args.host, args.port), ScreenerHTTPHandler)
+    url = f"http://{'127.0.0.1' if args.host == '0.0.0.0' else args.host}:{args.port}"
+    print(f"=== US VCP Stock Screener Web UI ===")
+    print(f"Running at: {url} (public_mode={PUBLIC_MODE}, auto_scan={SCAN_INTERVAL_MINUTES}m)")
+    print("Press Ctrl+C to stop.")
+
+    if not args.no_browser and not PUBLIC_MODE and not os.environ.get("PORT"):
+        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nShutting down...")
+        server.shutdown()
+
+
+if __name__ == "__main__":
+    main()

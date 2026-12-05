@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: us-stock-screener
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PUBLIC_MODE
+        value: "1"
+      - key: SCAN_INTERVAL_MINUTES
+        value: "30"
+      - key: DEFAULT_SCAN_SIZE
+        value: "500"
+      - key: ADSENSE_CLIENT_ID
+        sync: false
+      - key: ADSENSE_SLOT_TOP
+        sync: false
+      - key: ADSENSE_SLOT_BOTTOM
+        sync: false

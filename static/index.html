@@ -1,0 +1,1448 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>美股即時篩選器 · 全美任意股（OTC 場外交易除外）</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b111a;
+      --panel: #121a26;
+      --panel-2: #172233;
+      --border: #243247;
+      --text: #e6edf7;
+      --muted: #8ea0b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --green: #10b981;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --purple: #a855f7;
+      --cyan: #06b6d4;
+      --pink: #ec4899;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .container { max-width: 1540px; margin: 0 auto; padding: 16px 20px 36px; }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border); margin-bottom: 14px;
+    }
+    .title-wrap h1 { margin: 0; font-size: 20px; font-weight: 700; }
+    .title-wrap p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    .presets { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .btn {
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+      padding: 7px 12px; border-radius: 7px; cursor: pointer; font-size: 12px; font-weight: 600;
+      transition: all 0.15s ease; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:hover { border-color: var(--primary); color: #fff; }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-green { background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.45); color: #34d399; }
+    .btn-green:hover { background: rgba(16, 185, 129, 0.25); }
+    .btn-amber { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.45); color: #fbbf24; }
+    .btn-amber:hover { background: rgba(245, 158, 11, 0.24); }
+
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .lookup-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+      background: linear-gradient(90deg, rgba(59,130,246,0.10), rgba(16,185,129,0.06));
+      border: 1px solid rgba(59,130,246,0.35);
+    }
+    .lookup-bar input {
+      flex: 1; min-width: 200px; max-width: 300px; background: var(--bg); color: #fff;
+      border: 1px solid var(--border); border-radius: 7px; padding: 8px 11px; font-size: 13px;
+      font-weight: 600; text-transform: uppercase; outline: none;
+    }
+    .lookup-bar input:focus { border-color: var(--primary); }
+
+    .section-title {
+      font-size: 11.5px; font-weight: 700; color: #93c5fd; text-transform: uppercase;
+      letter-spacing: 0.4px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .controls-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-items: end;
+    }
+    .ema-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 9px; align-items: end;
+    }
+    .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    .field input, .field select {
+      width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 6px 8px; font-size: 12.5px; outline: none;
+    }
+    .field input:focus, .field select:focus { border-color: var(--primary); }
+    .field select.active-filter { border-color: rgba(59, 130, 246, 0.85); background-color: #13233b; }
+    select option, select optgroup { background-color: #121a26; color: #e6edf7; }
+
+    .divider { height: 1px; background: var(--border); margin: 12px 0; }
+    .sub-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tab {
+      background: var(--bg); border: 1px solid var(--border); color: var(--muted);
+      padding: 6px 11px; border-radius: 999px; cursor: pointer; font-size: 12px; font-weight: 600;
+    }
+    .tab.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .tab:hover:not(.active) { border-color: var(--muted); color: var(--text); }
+
+    .progress-box {
+      display: none; margin-top: 12px; padding: 10px 12px; border-radius: 8px;
+      background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.3);
+    }
+    .progress-box.show { display: block; }
+    .progress-top { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px; }
+    .progress-bar-bg { height: 7px; background: var(--bg); border-radius: 99px; overflow: hidden; }
+    .progress-bar-fill { height: 100%; background: linear-gradient(90deg, #3b82f6, #10b981); width: 0%; transition: width 0.25s; }
+
+    /* Single-Stock Diagnosis Panel */
+    .diag-card { display: none; border-width: 1.5px; }
+    .diag-card.show { display: block; }
+    .diag-suitable { border-color: rgba(16,185,129,0.6); background: linear-gradient(180deg, rgba(16,185,129,0.08), var(--panel)); }
+    .diag-watch { border-color: rgba(245,158,11,0.6); background: linear-gradient(180deg, rgba(245,158,11,0.08), var(--panel)); }
+    .diag-unsuitable { border-color: rgba(239,68,68,0.65); background: linear-gradient(180deg, rgba(239,68,68,0.09), var(--panel)); }
+
+    .diag-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+    .diag-banner { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .diag-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 10px; }
+    .diag-box { background: rgba(11,17,26,0.75); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+    .diag-box h4 { margin: 0 0 8px; font-size: 12px; color: #93c5fd; }
+    .check-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    .check-list li { font-size: 12px; display: flex; gap: 7px; align-items: flex-start; }
+    .check-ok { color: #34d399; font-weight: 700; }
+    .check-fail { color: #f87171; font-weight: 700; }
+
+    .ema-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; font-size: 11.5px; }
+    .ema-pill { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; font-family: ui-monospace, monospace; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; }
+    .kpi .k-label { font-size: 11px; color: var(--muted); }
+    .kpi .k-val { font-size: 20px; font-weight: 700; font-family: ui-monospace, monospace; margin-top: 2px; }
+
+    .main-split { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    @media (min-width: 1160px) {
+      .main-split.has-chart { grid-template-columns: 1.45fr 1fr; align-items: start; }
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th {
+      text-align: left; padding: 9px 7px; color: var(--muted); font-size: 11px; font-weight: 600;
+      border-bottom: 1px solid var(--border); white-space: nowrap; position: sticky; top: 0; background: var(--panel);
+    }
+    td { padding: 8px 7px; border-bottom: 1px solid rgba(36, 50, 71, 0.6); white-space: nowrap; }
+    tbody tr { cursor: pointer; transition: background 0.12s; }
+    tbody tr:hover { background: rgba(59, 130, 246, 0.10); }
+    tbody tr.selected { background: rgba(59, 130, 246, 0.20); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+    .sym { font-weight: 700; color: #fff; font-size: 13px; }
+    .sub-txt { display: block; font-size: 11px; color: var(--muted); max-width: 135px; overflow: hidden; text-overflow: ellipsis; }
+
+    .badge { display: inline-block; padding: 2px 6px; border-radius: 5px; font-size: 10.5px; font-weight: 600; }
+    .b-green { background: rgba(16,185,129,0.16); color: #34d399; border: 1px solid rgba(16,185,129,0.35); }
+    .b-blue { background: rgba(59,130,246,0.16); color: #60a5fa; border: 1px solid rgba(59,130,246,0.35); }
+    .b-amber { background: rgba(245,158,11,0.16); color: #fbbf24; border: 1px solid rgba(245,158,11,0.35); }
+    .b-red { background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.35); }
+    .b-gray { background: rgba(148,163,184,0.12); color: #94a3b8; border: 1px solid rgba(148,163,184,0.25); }
+
+    .chart-panel { position: sticky; top: 14px; display: none; }
+    .chart-panel.show { display: block; }
+    .chart-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .chart-readout { font-size: 11.5px; color: var(--muted); min-height: 18px; margin-bottom: 6px; }
+    canvas#kChart { width: 100%; height: 340px; display: block; cursor: crosshair; background: #0e1520; border-radius: 8px; border: 1px solid var(--border); }
+    .chart-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: var(--muted); margin-top: 8px; }
+    .lg-item { display: inline-flex; align-items: center; gap: 4px; }
+    .lg-dot { width: 10px; height: 2px; display: inline-block; }
+    .empty-state { text-align: center; padding: 34px 16px; color: var(--muted); }
+
+    .disclaimer-bar {
+      background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fcd34d; border-radius: 8px; padding: 8px 12px; font-size: 12px;
+      margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .ad-slot {
+      display: none; margin: 12px 0; text-align: center; min-height: 90px;
+      background: rgba(255,255,255,0.02); border: 1px dashed var(--border); border-radius: 8px; padding: 6px;
+    }
+    .ad-slot.active { display: block; }
+    .site-footer {
+      margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border);
+      color: var(--muted); font-size: 12px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 14px; }
+    .footer-links a { color: #93c5fd; text-decoration: none; cursor: pointer; }
+    .footer-links a:hover { text-decoration: underline; }
+    .edu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 16px; }
+    .edu-card { background: var(--panel); border: 1px solid var(--border); border-radius: 9px; padding: 12px 14px; }
+    .edu-card h3 { margin: 0 0 6px; font-size: 13.5px; color: #93c5fd; }
+    .edu-card p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.55; }
+
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.72); z-index: 999;
+      align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal-box {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      max-width: 680px; width: 100%; max-height: 82vh; overflow-y: auto; padding: 18px 20px;
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .modal-head h3 { margin: 0; font-size: 16px; color: #fff; }
+    .modal-body { font-size: 12.5px; color: var(--text); line-height: 1.65; }
+    .modal-body p { margin: 0 0 10px; color: var(--muted); }
+    .modal-body b { color: var(--text); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-wrap">
+        <h1>美股即時篩選器 <span style="font-size:12px; color:#60a5fa; font-weight:500;">(全美任意股，OTC場外交易除外)</span></h1>
+        <p id="statusSubtitle">支援查詢全美任何股票代號並自動判斷是否適合交易(只供參考) · 所有條件均可設「不限」跳過</p>
+      </div>
+      <div class="presets">
+        <button class="btn" onclick="applyPreset('tech_rs90')">預設：科技 RS≥90 ($30+/$8B+)</button>
+        <button class="btn" onclick="applyPreset('ema_bull')">預設：EMA 完美多頭 (9>21>50>200>240)</button>
+        <button class="btn" onclick="applyPreset('us_all')">預設：全美不限條件寬掃</button>
+      </div>
+    </header>
+
+    <!-- LEGAL DISCLAIMER BANNER -->
+    <div class="disclaimer-bar">
+      <span>⚠️ <b>免責聲明（Not Financial Advice）：</b>本網站為純技術指標量化篩選工具，所有 VCP、EMA、RS 及 Stage 1–4 數據僅供學術研究與教育參考，<b>並不構成任何投資建議、買賣邀約或收益保證</b>。</span>
+      <a style="color:#93c5fd; cursor:pointer; font-weight:600; text-decoration:underline;" onclick="openModal('disclaimer')">閱讀完整免責聲明</a>
+    </div>
+
+    <!-- TOP GOOGLE ADSENSE SLOT (Auto-activates when ADSENSE_CLIENT_ID is set) -->
+    <div id="adSlotTop" class="ad-slot"></div>
+
+    <!-- ANY US STOCK INSTANT DIAGNOSIS BAR -->
+    <div class="card lookup-bar">
+      <div style="font-weight:700; color:#fff; font-size:13px;">🔍 任意美股即時體檢（全美主板上市股票皆可查詢，OTC 除外）：</div>
+      <input id="directTicker" type="text" placeholder="輸入任何美股代號..." onkeydown="if(event.key==='Enter') analyzeDirectTicker(false)" />
+      <button id="diagBtn" class="btn btn-primary" onclick="analyzeDirectTicker(false)">即時診斷是否適合交易</button>
+      <button class="btn" onclick="analyzeDirectTicker(true)" title="忽略快取即時取得最新報價">重新整理此股</button>
+      <span id="diagStatusTxt" style="font-size:12px; color:var(--muted);"></span>
+    </div>
+
+    <!-- SINGLE-STOCK DIAGNOSIS RESULT CARD -->
+    <div id="diagCard" class="card diag-card">
+      <div class="diag-header">
+        <div>
+          <div id="diagBanner" class="diag-banner"></div>
+          <div id="diagSummary" style="color:var(--muted); font-size:12.5px; margin-top:4px;"></div>
+          <div id="diagEmaStrip" class="ema-strip"></div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <a id="diagFinviz" class="btn btn-green" href="#" target="_blank">Finviz 圖表</a>
+          <button class="btn" onclick="closeDiagnosis()">收起診斷</button>
+        </div>
+      </div>
+      <div class="diag-grid">
+        <div class="diag-box">
+          <h4>📊 Minervini / VCP 技術交易體檢</h4>
+          <ul id="diagTechChecks" class="check-list"></ul>
+        </div>
+        <div class="diag-box">
+          <h4>🎯 對比目前設定的選股條件</h4>
+          <ul id="diagUserChecks" class="check-list"></ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCREENER CONTROLS -->
+    <div class="card">
+      <div class="section-title">
+        <span>1. 市場掃描範圍（全部可選「不限」跳過）</span>
+        <button class="btn" style="padding:3px 8px; font-size:11px;" onclick="resetAllUnlimited()">一鍵全部重設為「不限」</button>
+      </div>
+      <div class="controls-grid">
+        <div class="field">
+          <label>板塊（Sector）</label>
+          <select id="sector" onchange="onFilterChange()">
+            <option value="All">不限（全美市場）</option>
+            <option value="Technology" selected>Technology（科技股）</option>
+            <option value="Communication Services">Communication Services（通訊/互聯網）</option>
+            <option value="Healthcare">Healthcare（醫療保健）</option>
+            <option value="Financial Services">Financial Services（金融）</option>
+            <option value="Consumer Cyclical">Consumer Cyclical（非必需消費）</option>
+            <option value="Industrials">Industrials（工業）</option>
+            <option value="Energy">Energy（能源）</option>
+            <option value="Consumer Defensive">Consumer Defensive（必需消費）</option>
+            <option value="Basic Materials">Basic Materials（原材料）</option>
+            <option value="Real Estate">Real Estate（房地產）</option>
+            <option value="Utilities">Utilities（公用事業）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>最低股價（USD）</label>
+          <select id="minPrice" onchange="onFilterChange()">
+            <option value="0">不限（跳過）</option>
+            <option value="5">≥ $5</option>
+            <option value="10">≥ $10</option>
+            <option value="20">≥ $20</option>
+            <option value="30" selected>≥ $30</option>
+            <option value="50">≥ $50</option>
+            <option value="100">≥ $100</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>最低市值（$B）</label>
+          <select id="minMcap" onchange="onFilterChange()">
+            <option value="0">不限（跳過）</option>
+            <option value="0.3">≥ $0.3B (3億)</option>
+            <option value="1">≥ $1B (10億)</option>
+            <option value="2">≥ $2B (20億)</option>
+            <option value="5">≥ $5B (50億)</option>
+            <option value="8" selected>≥ $8B (80億)</option>
+            <option value="10">≥ $10B (100億)</option>
+            <option value="50">≥ $50B (500億)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>最低 50 日均量</label>
+          <select id="minVolWan" onchange="onFilterChange()">
+            <option value="0">不限（跳過）</option>
+            <option value="10">≥ 10 萬股</option>
+            <option value="30">≥ 30 萬股</option>
+            <option value="50" selected>≥ 50 萬股</option>
+            <option value="100">≥ 100 萬股</option>
+            <option value="200">≥ 200 萬股</option>
+            <option value="500">≥ 500 萬股</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>最大掃描股數</label>
+          <select id="maxStocks">
+            <option value="200">200 隻（極速 ~15秒）</option>
+            <option value="350" selected>350 隻（標準 ~25秒）</option>
+            <option value="500">500 隻（全面 ~40秒）</option>
+            <option value="1000">1000 隻（深度 ~75秒）</option>
+            <option value="1500">1500 隻（超廣 ~110秒）</option>
+          </select>
+        </div>
+        <div class="field" style="display:flex; gap:8px;">
+          <button id="scanBtn" class="btn btn-primary" style="flex:1; justify-content:center;" onclick="startScan(false)">開始掃描</button>
+          <button id="refreshBtn" class="btn" title="忽略快取重新下載最新數據" onclick="startScan(true)">強制刷新</button>
+        </div>
+      </div>
+
+      <div id="progressBox" class="progress-box">
+        <div class="progress-top">
+          <span id="progressMsg">準備掃描...</span>
+          <span id="progressPct" class="mono">0%</span>
+        </div>
+        <div class="progress-bar-bg"><div id="progressFill" class="progress-bar-fill"></div></div>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- EMA ALIGNMENT SECTION -->
+      <div class="section-title">
+        <span>2. EMA 均線多頭排列條件（即時過濾 · 每項可選「不限」跳過）</span>
+      </div>
+      <div class="ema-grid">
+        <div class="field">
+          <label>一鍵 EMA 排列組合</label>
+          <select id="emaPreset" onchange="applyEmaPreset()">
+            <option value="none">不限（自訂以下各項）</option>
+            <option value="perfect">完美多頭：9 > 21 > 50 > 200 > 240</option>
+            <option value="short_mid">短中期多頭：9 > 21 > 50</option>
+            <option value="mid_long">中長期多頭：50 > 200 > 240</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>現價 > 9 EMA</label>
+          <select id="fPriceGt9" onchange="onFilterChange()">
+            <option value="any">不限（跳過）</option>
+            <option value="yes">必須符合</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>9 EMA > 21 EMA</label>
+          <select id="f9Gt21" onchange="onFilterChange()">
+            <option value="any">不限（跳過）</option>
+            <option value="yes">必須符合</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>21 EMA > 50 EMA</label>
+          <select id="f21Gt50" onchange="onFilterChange()">
+            <option value="any">不限（跳過）</option>
+            <option value="yes">必須符合</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>50 EMA > 200 EMA</label>
+          <select id="f50Gt200" onchange="onFilterChange()">
+            <option value="any">不限（跳過）</option>
+            <option value="yes">必須符合</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>200 EMA > 240 EMA</label>
+          <select id="f200Gt240" onchange="onFilterChange()">
+            <option value="any">不限（跳過）</option>
+            <option value="yes">必須符合</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- TECHNICAL / VCP / RS FILTERS -->
+      <div class="section-title">
+        <span>3. 趨勢、RS 強弱、樞紐點與風險條件（即時過濾 · 每項可選「不限」跳過）</span>
+      </div>
+      <div class="controls-grid" style="margin-bottom: 12px;">
+        <div class="field">
+          <label>Stage 階段過濾（1–4）</label>
+          <select id="stage2Filter" onchange="onFilterChange()">
+            <option value="any">不限（顯示 Stage 1–4）</option>
+            <option value="2" selected>只看 Stage 2（上升期 · 推薦）</option>
+            <option value="1">只看 Stage 1（築底吸籌期）</option>
+            <option value="3">只看 Stage 3（築頂派發期）</option>
+            <option value="4">只看 Stage 4（下跌期）</option>
+            <option value="12">Stage 1 + Stage 2（築底＋上升）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>RS 強弱指數 (vs SPY)</label>
+          <select id="minRS" onchange="onFilterChange()">
+            <option value="0">不限（跳過）</option>
+            <option value="70">RS ≥ 70</option>
+            <option value="80">RS ≥ 80</option>
+            <option value="85">RS ≥ 85</option>
+            <option value="90" selected>RS ≥ 90</option>
+            <option value="95">RS ≥ 95</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>距樞紐點範圍</label>
+          <select id="pivotFilter" onchange="onFilterChange()">
+            <option value="any">不限（跳過）</option>
+            <option value="buyzone">買點區 (-5% ~ +3%)</option>
+            <option value="near">臨近突破 (-8% ~ +3%)</option>
+            <option value="above">剛突破 (0% ~ +5%)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>距 52 週高位</label>
+          <select id="high52Filter" onchange="onFilterChange()">
+            <option value="any">不限（跳過）</option>
+            <option value="10">10% 以內</option>
+            <option value="15">15% 以內</option>
+            <option value="25">25% 以內</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>止損風險上限 %</label>
+          <select id="maxRisk" onchange="onFilterChange()">
+            <option value="999">不限（跳過）</option>
+            <option value="6">≤ 6%（超緊）</option>
+            <option value="8">≤ 8%（嚴格）</option>
+            <option value="12">≤ 12%（標準）</option>
+            <option value="15">≤ 15%</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>縮量比 Dry-up 上限</label>
+          <select id="maxDryUp" onchange="onFilterChange()">
+            <option value="999">不限（跳過）</option>
+            <option value="1.0">≤ 1.00x（有縮量）</option>
+            <option value="0.85">≤ 0.85x（明顯縮量）</option>
+            <option value="0.75">≤ 0.75x（極度乾涸）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>執行狀態過濾</label>
+          <select id="stateFilter" onchange="onFilterChange()">
+            <option value="any">不限（全部狀態）</option>
+            <option value="actionable" selected>排除嚴重超買 / 受損</option>
+            <option value="Pre-breakout">只看 Pre-breakout</option>
+            <option value="Breakout">只看 Breakout / Early-post</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>排序方式</label>
+          <select id="sortBy" onchange="onFilterChange()">
+            <option value="score">綜合 VCP 評分（高→低）</option>
+            <option value="rs">RS 加權強弱（高→低）</option>
+            <option value="pivot">最貼近樞紐點</option>
+            <option value="risk">止損風險最小</option>
+            <option value="dryup">縮量最乾涸</option>
+            <option value="mcap">市值最大</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>列表內過濾代號</label>
+          <input id="searchTxt" type="text" placeholder="過濾列表代號或公司..." oninput="onFilterChange()" onkeydown="if(event.key==='Enter') handleSearchEnter()" />
+        </div>
+      </div>
+
+      <div class="sub-controls">
+        <div class="tabs" id="tierTabs">
+          <button class="tab active" data-tier="all" onclick="setTier('all')">不限（全部）</button>
+          <button class="tab" data-tier="strict_vcp" onclick="setTier('strict_vcp')">嚴格 VCP</button>
+          <button class="tab" data-tier="focus" onclick="setTier('focus')">Focus List</button>
+          <button class="tab" data-tier="setup" onclick="setTier('setup')">Setup 觀察名單</button>
+          <button class="tab" data-tier="breakout" onclick="setTier('breakout')">今日放量突破</button>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <a id="finvizBtn" class="btn btn-green" href="#" target="_blank" style="display:none;">Finviz 批次看圖</a>
+          <a id="csvBtn" class="btn" href="/api/export.csv" style="display:none;">匯出 CSV</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="kpi-grid">
+      <div class="kpi"><div class="k-label">已分析總股數</div><div class="k-val" id="kAnalyzed">-</div></div>
+      <div class="kpi"><div class="k-label">Stage 2 多頭</div><div class="k-val" id="kStage2">-</div></div>
+      <div class="kpi"><div class="k-label">EMA 完美多頭</div><div class="k-val" style="color:#06b6d4" id="kEmaBull">-</div></div>
+      <div class="kpi"><div class="k-label">嚴格 VCP</div><div class="k-val" style="color:#34d399" id="kStrict">-</div></div>
+      <div class="kpi"><div class="k-label">Focus List</div><div class="k-val" style="color:#60a5fa" id="kFocus">-</div></div>
+      <div class="kpi"><div class="k-label">今日放量突破</div><div class="k-val" style="color:#fbbf24" id="kBreakout">-</div></div>
+      <div class="kpi"><div class="k-label">目前條件符合</div><div class="k-val" style="color:#a78bfa" id="kShown">0</div></div>
+    </div>
+
+    <!-- Main Results + Interactive Chart Panel -->
+    <div id="mainSplit" class="main-split">
+      <div class="card" style="padding:0; overflow:hidden;">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>股票</th>
+                <th>現價 / 市值</th>
+                <th>50日均量</th>
+                <th>RS (vs SPY)</th>
+                <th>EMA 排列</th>
+                <th>評分 / 狀態</th>
+                <th>型態 / 收縮</th>
+                <th>樞紐點 (距現價)</th>
+                <th>止損 (風險)</th>
+                <th>縮量比</th>
+              </tr>
+            </thead>
+            <tbody id="resultsBody">
+              <tr><td colspan="11" class="empty-state">點擊「開始掃描」篩選市場，或直接於頂部輸入任何美股代號進行即時診斷！</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Interactive Candlestick Chart Panel -->
+      <div id="chartPanel" class="card chart-panel">
+        <div class="chart-head">
+          <div>
+            <span id="cSym" class="sym" style="font-size:16px;">-</span>
+            <span id="cPrice" class="mono" style="margin-left:8px; font-weight:700;"></span>
+            <span id="cSub" style="display:block; font-size:11px; color:var(--muted);"></span>
+          </div>
+          <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
+            <button id="cModeEma" class="btn btn-primary" style="padding:4px 7px;" onclick="setMaMode('ema')">EMA</button>
+            <button id="cModeSma" class="btn" style="padding:4px 7px;" onclick="setMaMode('sma')">SMA</button>
+            <button id="cBtn3m" class="btn btn-primary" style="padding:4px 7px;" onclick="setChartRange('3m')">3M</button>
+            <button id="cBtn6m" class="btn" style="padding:4px 7px;" onclick="setChartRange('6m')">6M</button>
+            <a id="cFinviz" class="btn btn-green" style="padding:4px 7px;" href="#" target="_blank">Finviz</a>
+            <button class="btn" style="padding:4px 7px;" onclick="closeChart()">✕</button>
+          </div>
+        </div>
+        <div id="chartReadout" class="chart-readout mono">移動滑鼠至圖表查看每日 OHLCV</div>
+        <canvas id="kChart"></canvas>
+        <div id="chartLegend" class="chart-legend"></div>
+      </div>
+    </div>
+
+    <!-- BOTTOM GOOGLE ADSENSE SLOT -->
+    <div id="adSlotBottom" class="ad-slot"></div>
+
+    <!-- EDUCATIONAL METHODOLOGY SECTION (Helpful for users & Google AdSense content quality) -->
+    <div class="edu-grid">
+      <div class="edu-card">
+        <h3>📐 什麼是 VCP（波動收縮型態）？</h3>
+        <p>由兩屆全美投資冠軍 Mark Minervini 提出。處於上升趨勢（Stage 2）的強勢股在回調整理期間，波幅會逐段收窄（例如 25% → 12% → 6%），配合樞紐點前成交量明顯萎縮（Dry-up），代表市場浮動籌碼逐步被吸收，一旦放量突破樞紐點便具較佳風險回報比。</p>
+      </div>
+      <div class="edu-card">
+        <h3>🔄 Stage 1–4 四階段週期理論</h3>
+        <p>結合 Stan Weinstein 週線階段分析與 Minervini 趨勢模板：<b>Stage 1</b>（底部築底吸籌）、<b>Stage 2</b>（上升期，唯一適合做多階段）、<b>Stage 3</b>（高位派發築頂）、<b>Stage 4</b>（空頭下跌期，避開抄底）。</p>
+      </div>
+      <div class="edu-card">
+        <h3>📈 EMA 多頭排列與 RS 強弱指數</h3>
+        <p><b>9 > 21 > 50 > 200 > 240 EMA</b> 代表短、中、長期均線呈多頭發散；<b>RS 強弱指數</b>按 3/6/9/12 個月加權計算個股相對 S&P 500（SPY）的超額表現，RS ≥ 90 代表處於全市場前 10% 領漲梯隊。</p>
+      </div>
+    </div>
+
+    <!-- FOOTER WITH DISCLAIMER & PRIVACY POLICY -->
+    <footer class="site-footer">
+      <div class="footer-links">
+        <a onclick="openModal('disclaimer')">免責聲明（Disclaimer）</a>
+        <a onclick="openModal('privacy')">私隱政策（Privacy Policy / AdSense）</a>
+        <a onclick="openModal('about')">關於本工具與數據說明</a>
+      </div>
+      <div>
+        © 2026 美股即時篩選器 · 純技術指標量化工具，非投資建議（Not Financial Advice）。股票市場涉及重大風險，過去表現不代表將來回報，投資前請自行核實數據並諮詢持牌專業顧問。
+      </div>
+    </footer>
+  </div>
+
+  <!-- LEGAL / PRIVACY MODAL -->
+  <div id="infoModal" class="modal-backdrop" onclick="if(event.target===this) closeModal()">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="modalTitle">聲明</h3>
+        <button class="btn" style="padding:4px 9px;" onclick="closeModal()">✕ 關閉</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script>
+    let allResults = [];
+    let activeTier = 'all';
+    let pollTimer = null;
+    let selectedSymbol = null;
+    let chartBars = [];
+    let chartMeta = null;
+    let chartRange = '3m';
+    let maMode = 'ema'; // 'ema' (9/21/50/200/240) | 'sma' (50/150/200)
+    let hoverIdx = -1;
+    let lastDiagData = null;
+
+    function highlightActiveSelects() {
+      document.querySelectorAll('.card select').forEach(sel => {
+        const isUnlimited = sel.value === 'any' || sel.value === '0' || sel.value === '999' || sel.value === 'none' || sel.value === 'All';
+        sel.classList.toggle('active-filter', !isUnlimited && sel.id !== 'sortBy' && sel.id !== 'maxStocks');
+      });
+    }
+
+    function resetAllUnlimited() {
+      document.getElementById('sector').value = 'All';
+      document.getElementById('minPrice').value = '0';
+      document.getElementById('minMcap').value = '0';
+      document.getElementById('minVolWan').value = '0';
+      document.getElementById('emaPreset').value = 'none';
+      document.getElementById('fPriceGt9').value = 'any';
+      document.getElementById('f9Gt21').value = 'any';
+      document.getElementById('f21Gt50').value = 'any';
+      document.getElementById('f50Gt200').value = 'any';
+      document.getElementById('f200Gt240').value = 'any';
+      document.getElementById('stage2Filter').value = 'any';
+      document.getElementById('minRS').value = '0';
+      document.getElementById('pivotFilter').value = 'any';
+      document.getElementById('high52Filter').value = 'any';
+      document.getElementById('maxRisk').value = '999';
+      document.getElementById('maxDryUp').value = '999';
+      document.getElementById('stateFilter').value = 'any';
+      document.getElementById('searchTxt').value = '';
+      setTier('all');
+      onFilterChange();
+    }
+
+    function applyEmaPreset() {
+      const v = document.getElementById('emaPreset').value;
+      if (v === 'perfect') {
+        document.getElementById('f9Gt21').value = 'yes';
+        document.getElementById('f21Gt50').value = 'yes';
+        document.getElementById('f50Gt200').value = 'yes';
+        document.getElementById('f200Gt240').value = 'yes';
+      } else if (v === 'short_mid') {
+        document.getElementById('f9Gt21').value = 'yes';
+        document.getElementById('f21Gt50').value = 'yes';
+        document.getElementById('f50Gt200').value = 'any';
+        document.getElementById('f200Gt240').value = 'any';
+      } else if (v === 'mid_long') {
+        document.getElementById('f9Gt21').value = 'any';
+        document.getElementById('f21Gt50').value = 'any';
+        document.getElementById('f50Gt200').value = 'yes';
+        document.getElementById('f200Gt240').value = 'yes';
+      } else {
+        document.getElementById('fPriceGt9').value = 'any';
+        document.getElementById('f9Gt21').value = 'any';
+        document.getElementById('f21Gt50').value = 'any';
+        document.getElementById('f50Gt200').value = 'any';
+        document.getElementById('f200Gt240').value = 'any';
+      }
+      onFilterChange();
+    }
+
+    function applyPreset(name) {
+      resetAllUnlimited();
+      if (name === 'tech_rs90') {
+        document.getElementById('sector').value = 'Technology';
+        document.getElementById('minPrice').value = '30';
+        document.getElementById('minMcap').value = '8';
+        document.getElementById('minVolWan').value = '50';
+        document.getElementById('stage2Filter').value = '2';
+        document.getElementById('minRS').value = '90';
+        document.getElementById('stateFilter').value = 'actionable';
+      } else if (name === 'ema_bull') {
+        document.getElementById('sector').value = 'All';
+        document.getElementById('minPrice').value = '20';
+        document.getElementById('minMcap').value = '5';
+        document.getElementById('minVolWan').value = '50';
+        document.getElementById('emaPreset').value = 'perfect';
+        applyEmaPreset();
+        document.getElementById('stage2Filter').value = '2';
+        document.getElementById('minRS').value = '80';
+        document.getElementById('stateFilter').value = 'actionable';
+      } else if (name === 'us_all') {
+        document.getElementById('sector').value = 'All';
+        document.getElementById('minPrice').value = '0';
+        document.getElementById('minMcap').value = '0';
+        document.getElementById('minVolWan').value = '10';
+        document.getElementById('maxStocks').value = '500';
+      }
+      onFilterChange();
+      startScan(false);
+    }
+
+    function setTier(tier) {
+      activeTier = tier;
+      document.querySelectorAll('#tierTabs .tab').forEach(el => {
+        el.classList.toggle('active', el.dataset.tier === tier);
+      });
+      renderTable();
+    }
+
+    function onFilterChange() {
+      highlightActiveSelects();
+      renderTable();
+      if (lastDiagData) {
+        renderDiagnosisCard(lastDiagData);
+      }
+    }
+
+    function handleSearchEnter() {
+      const q = document.getElementById('searchTxt').value.trim().toUpperCase();
+      if (!q) return;
+      const rows = getFilteredRows();
+      if (!rows.length && /^[A-Z.-]{1,6}$/.test(q)) {
+        document.getElementById('directTicker').value = q;
+        analyzeDirectTicker(false);
+      }
+    }
+
+    async function analyzeDirectTicker(forceRefresh) {
+      const sym = document.getElementById('directTicker').value.trim().toUpperCase();
+      if (!sym) {
+        document.getElementById('diagStatusTxt').textContent = '請先輸入美股代號';
+        return;
+      }
+      const btn = document.getElementById('diagBtn');
+      btn.disabled = true;
+      document.getElementById('diagStatusTxt').textContent = `正在從 Yahoo Finance 下載並診斷 ${sym}...`;
+      try {
+        const resp = await fetch(`/api/analyze/${encodeURIComponent(sym)}?refresh=${forceRefresh ? 1 : 0}`);
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || ('HTTP ' + resp.status));
+        lastDiagData = data;
+        document.getElementById('diagStatusTxt').textContent = `已完成 ${sym} 診斷（數據截至 ${data.as_of_date}）`;
+        renderDiagnosisCard(data);
+        // Also open interactive candlestick chart immediately!
+        showChartWithData(data.symbol, data.bars, data.record);
+      } catch (err) {
+        document.getElementById('diagStatusTxt').textContent = '❌ ' + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function evaluateAgainstUserFilters(rec) {
+      const items = [];
+      const sector = document.getElementById('sector').value;
+      const minPrice = parseFloat(document.getElementById('minPrice').value) || 0;
+      const minMcap = parseFloat(document.getElementById('minMcap').value) || 0;
+      const minVolWan = parseFloat(document.getElementById('minVolWan').value) || 0;
+      const stage2 = document.getElementById('stage2Filter').value;
+      const minRS = parseInt(document.getElementById('minRS').value, 10) || 0;
+      const maxRisk = parseFloat(document.getElementById('maxRisk').value) || 999;
+      const maxDryUp = parseFloat(document.getElementById('maxDryUp').value) || 999;
+      const pivotF = document.getElementById('pivotFilter').value;
+      const high52F = document.getElementById('high52Filter').value;
+
+      if (sector !== 'All') {
+        const ok = (rec.sector || '').toLowerCase() === sector.toLowerCase();
+        items.push({ label: `板塊 = ${sector}`, passed: ok, detail: `現屬：${rec.sector || 'Unknown'}${rec.industry ? ' / ' + rec.industry : ''}` });
+      } else {
+        items.push({ label: '板塊（不限）', passed: true, detail: `現屬：${rec.sector || 'Unknown'}${rec.industry ? ' / ' + rec.industry : ''}` });
+      }
+      if (minPrice > 0) {
+        items.push({ label: `股價 ≥ $${minPrice}`, passed: rec.price >= minPrice, detail: `現價 $${rec.price.toFixed(2)}` });
+      }
+      if (minMcap > 0) {
+        items.push({ label: `市值 ≥ $${minMcap}B`, passed: rec.market_cap_b >= minMcap, detail: `現市值 $${rec.market_cap_b.toFixed(2)}B` });
+      }
+      if (minVolWan > 0) {
+        const volWan = Math.round(rec.avg_vol_m * 100);
+        items.push({ label: `50日均量 ≥ ${minVolWan}萬股`, passed: volWan >= minVolWan, detail: `現均量 ${volWan} 萬股` });
+      }
+      if (stage2 !== 'any') {
+        const st = String(rec.stage || '');
+        const ok = stage2 === '12' ? (rec.stage === 1 || rec.stage === 2) : (st === stage2);
+        const lbl = stage2 === '12' ? 'Stage 1 或 Stage 2' : `Stage ${stage2}`;
+        items.push({ label: `階段要求 = ${lbl}`, passed: ok, detail: `現屬：${rec.stage_label || ('Stage ' + st)}（趨勢分 ${rec.trend_score}）` });
+      }
+      if (minRS > 0) {
+        items.push({ label: `RS ≥ ${minRS}`, passed: rec.rs_rank >= minRS, detail: `現 RS ${rec.rs_rank} (${rec.weighted_rs >= 0 ? '+' : ''}${rec.weighted_rs}%)` });
+      }
+      if (document.getElementById('fPriceGt9').value === 'yes') {
+        items.push({ label: '現價 > 9 EMA', passed: rec.price_gt_ema9, detail: `$${rec.price} vs ${rec.ema9 ?? 'N/A'}` });
+      }
+      if (document.getElementById('f9Gt21').value === 'yes') {
+        items.push({ label: '9 EMA > 21 EMA', passed: rec.ema9_gt_21, detail: `${rec.ema9 ?? 'N/A'} vs ${rec.ema21 ?? 'N/A'}` });
+      }
+      if (document.getElementById('f21Gt50').value === 'yes') {
+        items.push({ label: '21 EMA > 50 EMA', passed: rec.ema21_gt_50, detail: `${rec.ema21 ?? 'N/A'} vs ${rec.ema50 ?? 'N/A'}` });
+      }
+      if (document.getElementById('f50Gt200').value === 'yes') {
+        items.push({ label: '50 EMA > 200 EMA', passed: rec.ema50_gt_200, detail: `${rec.ema50 ?? 'N/A'} vs ${rec.ema200 ?? 'N/A'}` });
+      }
+      if (document.getElementById('f200Gt240').value === 'yes') {
+        items.push({ label: '200 EMA > 240 EMA', passed: rec.ema200_gt_240, detail: `${rec.ema200 ?? 'N/A'} vs ${rec.ema240 ?? 'N/A'}` });
+      }
+      if (maxRisk < 999) {
+        const ok = rec.risk_pct != null && rec.risk_pct <= maxRisk;
+        items.push({ label: `止損風險 ≤ ${maxRisk}%`, passed: ok, detail: rec.risk_pct != null ? `${rec.risk_pct}%` : '無明確止損位' });
+      }
+      if (maxDryUp < 999) {
+        const ok = rec.dry_up_ratio != null && rec.dry_up_ratio <= maxDryUp;
+        items.push({ label: `縮量比 ≤ ${maxDryUp}x`, passed: ok, detail: rec.dry_up_ratio != null ? `${rec.dry_up_ratio}x` : 'N/A' });
+      }
+      if (pivotF !== 'any') {
+        const d = rec.dist_to_pivot_pct;
+        let ok = false;
+        if (d != null) {
+          if (pivotF === 'buyzone') ok = d >= -5 && d <= 3;
+          else if (pivotF === 'near') ok = d >= -8 && d <= 3;
+          else if (pivotF === 'above') ok = d >= 0 && d <= 5;
+        }
+        items.push({ label: `距樞紐點條件`, passed: ok, detail: d != null ? `${d > 0 ? '+' : ''}${d}%` : 'N/A' });
+      }
+      if (high52F !== 'any') {
+        const lim = parseFloat(high52F);
+        const ok = rec.pct_from_52w_high != null && Math.abs(rec.pct_from_52w_high) <= lim;
+        items.push({ label: `距 52 週高點 ≤ ${lim}%`, passed: ok, detail: rec.pct_from_52w_high != null ? `${rec.pct_from_52w_high}%` : 'N/A' });
+      }
+
+      if (!items.length) {
+        items.push({ label: '你目前全部條件皆設為「不限」', passed: true, detail: '未設額外限制條件' });
+      }
+      return items;
+    }
+
+    function stageBadgeHtml(rec, large = false) {
+      const s = rec.stage;
+      const lbl = large ? (rec.stage_label || ('Stage ' + s)) : (rec.stage_code || ('Stage ' + s));
+      const cls = s === 2 ? 'b-green' : (s === 1 ? 'b-blue' : (s === 3 ? 'b-amber' : 'b-red'));
+      const style = large ? 'font-size:12px; padding:3px 9px;' : '';
+      return `<span class="badge ${cls}" style="${style}">${lbl}</span>`;
+    }
+
+    function renderDiagnosisCard(data) {
+      const card = document.getElementById('diagCard');
+      const rec = data.record;
+      const v = data.verdict;
+      const userItems = evaluateAgainstUserFilters(rec);
+      const userFailed = userItems.filter(x => !x.passed).length;
+
+      card.classList.remove('diag-suitable', 'diag-watch', 'diag-unsuitable');
+      let icon = '🟢';
+      let effectiveClass = 'diag-suitable';
+      let headline = v.title;
+      if (v.status === 'unsuitable') {
+        icon = '🔴'; effectiveClass = 'diag-unsuitable';
+      } else if (v.status === 'watch' || userFailed > 0) {
+        icon = userFailed > 0 && v.status !== 'suitable' ? '🔴' : '🟡';
+        effectiveClass = userFailed > 0 && v.status === 'unsuitable' ? 'diag-unsuitable' : 'diag-watch';
+        if (v.status === 'suitable' && userFailed > 0) {
+          headline = `技術面合格，但有 ${userFailed} 項不符合你目前篩選條件`;
+        }
+      }
+      card.classList.add('show', effectiveClass);
+
+      document.getElementById('diagBanner').innerHTML =
+        `<span>${icon} ${rec.symbol}（${rec.company_name}）— ${headline}</span> ${stageBadgeHtml(rec, true)}`;
+      document.getElementById('diagSummary').textContent =
+        `現價 $${rec.price.toFixed(2)} ｜ 市值 $${rec.market_cap_b.toFixed(2)}B ｜ 50日均量 ${rec.avg_vol_m.toFixed(2)}M ($${rec.dollar_vol_m.toFixed(1)}M/日) ｜ ${rec.stage_advice || v.summary}`;
+
+      document.getElementById('diagEmaStrip').innerHTML = `
+        <span class="ema-pill" style="border-color:#06b6d4">9 EMA: ${rec.ema9 ?? 'N/A'}</span>
+        <span class="ema-pill" style="border-color:#ec4899">21 EMA: ${rec.ema21 ?? 'N/A'}</span>
+        <span class="ema-pill" style="border-color:#3b82f6">50 EMA: ${rec.ema50 ?? 'N/A'}</span>
+        <span class="ema-pill" style="border-color:#f59e0b">200 EMA: ${rec.ema200 ?? 'N/A'}</span>
+        <span class="ema-pill" style="border-color:#a855f7">240 EMA: ${rec.ema240 ?? 'N/A'}</span>
+        <span class="ema-pill">距52週高: ${rec.pct_from_52w_high != null ? rec.pct_from_52w_high + '%' : 'N/A'}</span>
+      `;
+      document.getElementById('diagFinviz').href = `https://finviz.com/quote.ashx?t=${rec.symbol}`;
+
+      document.getElementById('diagTechChecks').innerHTML = v.checks.map(c =>
+        `<li><span class="${c.passed ? 'check-ok' : 'check-fail'}">${c.passed ? '✅' : '❌'}</span><div><b>${c.label}</b>：<span style="color:var(--muted)">${c.detail}</span></div></li>`
+      ).join('');
+
+      document.getElementById('diagUserChecks').innerHTML = userItems.map(c =>
+        `<li><span class="${c.passed ? 'check-ok' : 'check-fail'}">${c.passed ? '✅' : '❌'}</span><div><b>${c.label}</b>：<span style="color:var(--muted)">${c.detail}</span></div></li>`
+      ).join('');
+    }
+
+    function closeDiagnosis() {
+      document.getElementById('diagCard').classList.remove('show');
+      lastDiagData = null;
+    }
+
+    async function startScan(forceRefresh) {
+      const payload = {
+        sector: document.getElementById('sector').value,
+        min_price: parseFloat(document.getElementById('minPrice').value) || 0,
+        min_market_cap_b: parseFloat(document.getElementById('minMcap').value) || 0,
+        min_avg_volume: (parseFloat(document.getElementById('minVolWan').value) || 0) * 10000,
+        max_stocks: parseInt(document.getElementById('maxStocks').value, 10) || 350,
+        force_refresh: !!forceRefresh,
+      };
+      document.getElementById('scanBtn').disabled = true;
+      document.getElementById('progressBox').classList.add('show');
+      document.getElementById('progressMsg').textContent = '正在啟動掃描任務...';
+      document.getElementById('progressPct').textContent = '5%';
+      document.getElementById('progressFill').style.width = '5%';
+
+      try {
+        const resp = await fetch('/api/scan/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!resp.ok && resp.status !== 409) throw new Error('HTTP ' + resp.status);
+        pollStatus();
+      } catch (err) {
+        document.getElementById('scanBtn').disabled = false;
+        document.getElementById('progressMsg').textContent = '啟動失敗：' + err.message;
+      }
+    }
+
+    function pollStatus() {
+      if (pollTimer) clearTimeout(pollTimer);
+      fetch('/api/scan/status')
+        .then(r => r.json())
+        .then(state => {
+          document.getElementById('progressMsg').textContent = state.message || '';
+          document.getElementById('progressPct').textContent = (state.progress || 0) + '%';
+          document.getElementById('progressFill').style.width = (state.progress || 0) + '%';
+
+          if (state.status === 'running') {
+            document.getElementById('progressBox').classList.add('show');
+            document.getElementById('scanBtn').disabled = true;
+            pollTimer = setTimeout(pollStatus, 800);
+          } else {
+            document.getElementById('scanBtn').disabled = false;
+            if (state.status === 'done') {
+              allResults = state.results || [];
+              updateSummary(state.summary || {}, state.as_of_date);
+              renderTable();
+              setTimeout(() => document.getElementById('progressBox').classList.remove('show'), 1800);
+            } else if (state.status === 'error') {
+              document.getElementById('progressBox').classList.add('show');
+            }
+          }
+        })
+        .catch(() => { pollTimer = setTimeout(pollStatus, 1500); });
+    }
+
+    function updateSummary(s, asOf) {
+      document.getElementById('kAnalyzed').textContent = s.analyzed ?? '-';
+      document.getElementById('kStage2').textContent = s.stage2 ?? '-';
+      document.getElementById('kEmaBull').textContent = s.ema_bull ?? '-';
+      document.getElementById('kStrict').textContent = s.strict_vcp ?? '-';
+      document.getElementById('kFocus').textContent = s.focus ?? '-';
+      document.getElementById('kBreakout').textContent = s.breakouts ?? '-';
+      if (asOf) {
+        document.getElementById('statusSubtitle').textContent =
+          `數據截至 ${asOf} · 點擊列表任何股票即時看圖與診斷；查詢列表以外股票請使用上方「任意美股即時體檢」(只供參考)`;
+      }
+      document.getElementById('csvBtn').style.display = allResults.length ? 'inline-flex' : 'none';
+    }
+
+    function getFilteredRows() {
+      const sector = document.getElementById('sector').value;
+      const minPrice = parseFloat(document.getElementById('minPrice').value) || 0;
+      const minMcap = parseFloat(document.getElementById('minMcap').value) || 0;
+      const minVolWan = parseFloat(document.getElementById('minVolWan').value) || 0;
+      const stage2 = document.getElementById('stage2Filter').value;
+      const minRS = parseInt(document.getElementById('minRS').value, 10) || 0;
+      const pivotF = document.getElementById('pivotFilter').value;
+      const high52F = document.getElementById('high52Filter').value;
+      const maxRisk = parseFloat(document.getElementById('maxRisk').value) || 999;
+      const maxDryUp = parseFloat(document.getElementById('maxDryUp').value) || 999;
+      const stateF = document.getElementById('stateFilter').value;
+
+      const fPriceGt9 = document.getElementById('fPriceGt9').value === 'yes';
+      const f9Gt21 = document.getElementById('f9Gt21').value === 'yes';
+      const f21Gt50 = document.getElementById('f21Gt50').value === 'yes';
+      const f50Gt200 = document.getElementById('f50Gt200').value === 'yes';
+      const f200Gt240 = document.getElementById('f200Gt240').value === 'yes';
+
+      const q = document.getElementById('searchTxt').value.trim().toLowerCase();
+      const sortBy = document.getElementById('sortBy').value;
+
+      let rows = allResults.filter(r => {
+        if (sector !== 'All' && (r.sector || '').toLowerCase() !== sector.toLowerCase()) return false;
+        if (minPrice > 0 && r.price < minPrice) return false;
+        if (minMcap > 0 && r.market_cap_b < minMcap) return false;
+        if (minVolWan > 0 && (r.avg_vol_m * 100) < minVolWan) return false;
+        if (stage2 !== 'any') {
+          if (stage2 === '12') {
+            if (r.stage !== 1 && r.stage !== 2) return false;
+          } else if (String(r.stage) !== stage2) {
+            return false;
+          }
+        }
+        if (minRS > 0 && r.rs_rank < minRS) return false;
+
+        if (fPriceGt9 && !r.price_gt_ema9) return false;
+        if (f9Gt21 && !r.ema9_gt_21) return false;
+        if (f21Gt50 && !r.ema21_gt_50) return false;
+        if (f50Gt200 && !r.ema50_gt_200) return false;
+        if (f200Gt240 && !r.ema200_gt_240) return false;
+
+        if (pivotF !== 'any') {
+          const d = r.dist_to_pivot_pct;
+          if (d == null) return false;
+          if (pivotF === 'buyzone' && !(d >= -5 && d <= 3)) return false;
+          if (pivotF === 'near' && !(d >= -8 && d <= 3)) return false;
+          if (pivotF === 'above' && !(d >= 0 && d <= 5)) return false;
+        }
+        if (high52F !== 'any') {
+          const lim = parseFloat(high52F);
+          if (r.pct_from_52w_high == null || Math.abs(r.pct_from_52w_high) > lim) return false;
+        }
+
+        if (maxRisk < 999 && (r.risk_pct == null || r.risk_pct > maxRisk)) return false;
+        if (maxDryUp < 999 && (r.dry_up_ratio == null || r.dry_up_ratio > maxDryUp)) return false;
+
+        if (stateF === 'actionable' && (r.execution_state === 'Overextended' || r.execution_state === 'Damaged')) return false;
+        if (stateF === 'Pre-breakout' && r.execution_state !== 'Pre-breakout') return false;
+        if (stateF === 'Breakout' && !['Breakout', 'Early-post-breakout'].includes(r.execution_state)) return false;
+
+        if (activeTier === 'strict_vcp' && !r.valid_vcp) return false;
+        if (activeTier === 'focus' && !r.focus) return false;
+        if (activeTier === 'setup' && !r.setup_candidate) return false;
+        if (activeTier === 'breakout' && !r.breakout_today) return false;
+
+        if (q && !(r.symbol.toLowerCase().includes(q) || (r.company_name || '').toLowerCase().includes(q))) return false;
+        return true;
+      });
+
+      rows.sort((a, b) => {
+        if (sortBy === 'rs') return (b.weighted_rs || -999) - (a.weighted_rs || -999);
+        if (sortBy === 'pivot') return Math.abs(a.dist_to_pivot_pct ?? 999) - Math.abs(b.dist_to_pivot_pct ?? 999);
+        if (sortBy === 'risk') return (a.risk_pct ?? 999) - (b.risk_pct ?? 999);
+        if (sortBy === 'dryup') return (a.dry_up_ratio ?? 999) - (b.dry_up_ratio ?? 999);
+        if (sortBy === 'mcap') return b.market_cap_b - a.market_cap_b;
+        return b.composite_score - a.composite_score;
+      });
+      return rows;
+    }
+
+    function stateBadge(st) {
+      if (st === 'Pre-breakout') return `<span class="badge b-blue">${st}</span>`;
+      if (st === 'Breakout' || st === 'Early-post-breakout') return `<span class="badge b-green">${st}</span>`;
+      if (st === 'Extended' || st === 'Overextended') return `<span class="badge b-amber">${st}</span>`;
+      return `<span class="badge b-red">${st || '-'}</span>`;
+    }
+
+    function emaBadge(r) {
+      if (r.ema_perfect_bull) return `<span class="badge b-green">9>21>50>200>240</span>`;
+      const cnt = [r.ema9_gt_21, r.ema21_gt_50, r.ema50_gt_200, r.ema200_gt_240].filter(Boolean).length;
+      const cls = cnt >= 3 ? 'b-blue' : (cnt >= 2 ? 'b-amber' : 'b-gray');
+      return `<span class="badge ${cls}">EMA ${cnt}/4</span>`;
+    }
+
+    function renderTable() {
+      const rows = getFilteredRows();
+      document.getElementById('kShown').textContent = rows.length;
+      const body = document.getElementById('resultsBody');
+      const q = document.getElementById('searchTxt').value.trim().toUpperCase();
+
+      const fvBtn = document.getElementById('finvizBtn');
+      if (rows.length > 0) {
+        const syms = rows.slice(0, 50).map(r => r.symbol).join(',');
+        fvBtn.href = `https://finviz.com/screener.ashx?v=211&t=${syms}`;
+        fvBtn.style.display = 'inline-flex';
+      } else {
+        fvBtn.style.display = 'none';
+      }
+
+      if (!rows.length) {
+        let extraBtn = '';
+        if (q && /^[A-Z.-]{1,6}$/.test(q)) {
+          extraBtn = `<div style="margin-top:12px;"><button class="btn btn-amber" onclick="document.getElementById('directTicker').value='${q}'; analyzeDirectTicker(false);">🔍 列表中未見 ${q} — 點擊立即從 Yahoo Finance 取得並診斷 ${q}</button></div>`;
+        }
+        body.innerHTML = `<tr><td colspan="11" class="empty-state">目前過濾條件下無符合股票（可嘗試將部分條件設為「不限」）。${extraBtn}</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = rows.map((r, i) => {
+        const tags = [stageBadgeHtml(r, false)];
+        if (r.valid_vcp) tags.push('<span class="badge b-green">嚴格VCP</span>');
+        if (r.focus) tags.push('<span class="badge b-blue">Focus</span>');
+        else if (r.setup_candidate && r.setup_type) tags.push(`<span class="badge b-gray">${r.setup_type}</span>`);
+        if (r.breakout_today) tags.push('<span class="badge b-amber">今日突破</span>');
+        const cTxt = r.footprint || (r.contractions && r.contractions.length ? r.contractions.map(c => c + '%').join('→') : '-');
+        const pivTxt = r.pivot_price ? `$${r.pivot_price.toFixed(2)}` : '-';
+        const distTxt = r.dist_to_pivot_pct != null ? `${r.dist_to_pivot_pct > 0 ? '+' : ''}${r.dist_to_pivot_pct.toFixed(1)}%` : '';
+        const stopTxt = r.stop_price ? `$${r.stop_price.toFixed(2)}` : '-';
+        const riskTxt = r.risk_pct != null ? `${r.risk_pct.toFixed(1)}%` : '-';
+        const dryTxt = r.dry_up_ratio != null ? `${r.dry_up_ratio.toFixed(2)}x` : '-';
+        const dryColor = r.dry_up_ratio != null && r.dry_up_ratio <= 0.9 ? 'color:#34d399;font-weight:700;' : '';
+        const sel = r.symbol === selectedSymbol ? 'selected' : '';
+
+        return `
+          <tr class="${sel}" onclick="openChart('${r.symbol}')">
+            <td class="mono" style="color:var(--muted)">${i + 1}</td>
+            <td><span class="sym">${r.symbol}</span><span class="sub-txt">${r.company_name}</span></td>
+            <td class="mono">$${r.price.toFixed(2)}<span class="sub-txt">$${r.market_cap_b.toFixed(1)}B</span></td>
+            <td class="mono">${r.avg_vol_m.toFixed(2)}M<span class="sub-txt">$${Math.round(r.dollar_vol_m)}M/日</span></td>
+            <td class="mono"><b style="color:${r.rs_rank >= 90 ? '#34d399' : '#e6edf7'}">${r.rs_rank}</b><span class="sub-txt">${r.weighted_rs >= 0 ? '+' : ''}${(r.weighted_rs || 0).toFixed(1)}%</span></td>
+            <td>${emaBadge(r)}<span class="sub-txt mono">${r.ema9 ?? '-'}/${r.ema21 ?? '-'}/${r.ema50 ?? '-'}</span></td>
+            <td><span class="mono" style="font-weight:700">${r.composite_score.toFixed(1)}</span><div style="margin-top:2px;">${stateBadge(r.execution_state)}</div></td>
+            <td><div style="display:flex;gap:3px;flex-wrap:wrap;margin-bottom:2px;">${tags.join('') || '<span class="badge b-gray">Stage 2</span>'}</div><span class="sub-txt mono">${cTxt}</span></td>
+            <td class="mono">${pivTxt}<span class="sub-txt">${distTxt}</span></td>
+            <td class="mono">${stopTxt}<span class="sub-txt" style="${r.risk_pct && r.risk_pct <= 8 ? 'color:#34d399' : ''}">風險 ${riskTxt}</span></td>
+            <td class="mono" style="${dryColor}">${dryTxt}</td>
+          </tr>`;
+      }).join('');
+    }
+
+    async function openChart(sym) {
+      selectedSymbol = sym;
+      renderTable();
+      document.getElementById('mainSplit').classList.add('has-chart');
+      document.getElementById('chartPanel').classList.add('show');
+      document.getElementById('cSym').textContent = sym;
+      document.getElementById('cSub').textContent = '正在載入 K 線數據...';
+      document.getElementById('cFinviz').href = `https://finviz.com/quote.ashx?t=${sym}`;
+
+      try {
+        const res = await fetch(`/api/chart/${encodeURIComponent(sym)}`);
+        const data = await res.json();
+        const meta = data.meta || allResults.find(r => r.symbol === sym) || null;
+        showChartWithData(sym, data.bars || [], meta);
+        if (meta && data.verdict) {
+          lastDiagData = { symbol: sym, record: meta, verdict: data.verdict, bars: data.bars || [], as_of_date: (data.bars && data.bars.length) ? data.bars[data.bars.length - 1].d : '' };
+          renderDiagnosisCard(lastDiagData);
+        }
+      } catch (e) {
+        document.getElementById('cSub').textContent = '載入圖表失敗：' + e.message;
+      }
+    }
+
+    function showChartWithData(sym, bars, meta) {
+      selectedSymbol = sym;
+      chartBars = bars || [];
+      chartMeta = meta;
+      document.getElementById('mainSplit').classList.add('has-chart');
+      document.getElementById('chartPanel').classList.add('show');
+      document.getElementById('cSym').textContent = sym;
+      document.getElementById('cFinviz').href = `https://finviz.com/quote.ashx?t=${sym}`;
+      if (meta) {
+        document.getElementById('cPrice').textContent = `$${meta.price.toFixed(2)}`;
+        document.getElementById('cSub').textContent =
+          `${meta.company_name} · RS ${meta.rs_rank} · Pivot ${meta.pivot_price ? '$' + meta.pivot_price.toFixed(2) : '-'} · Stop ${meta.stop_price ? '$' + meta.stop_price.toFixed(2) : '-'}`;
+      }
+      hoverIdx = -1;
+      updateChartButtons();
+      drawChart();
+    }
+
+    function closeChart() {
+      selectedSymbol = null;
+      document.getElementById('mainSplit').classList.remove('has-chart');
+      document.getElementById('chartPanel').classList.remove('show');
+      renderTable();
+    }
+
+    function setChartRange(r) { chartRange = r; hoverIdx = -1; updateChartButtons(); drawChart(); }
+    function setMaMode(m) { maMode = m; updateChartButtons(); drawChart(); }
+
+    function updateChartButtons() {
+      document.getElementById('cBtn3m').classList.toggle('btn-primary', chartRange === '3m');
+      document.getElementById('cBtn6m').classList.toggle('btn-primary', chartRange === '6m');
+      document.getElementById('cModeEma').classList.toggle('btn-primary', maMode === 'ema');
+      document.getElementById('cModeSma').classList.toggle('btn-primary', maMode === 'sma');
+
+      const lg = document.getElementById('chartLegend');
+      if (maMode === 'ema') {
+        lg.innerHTML = `
+          <span class="lg-item"><span class="lg-dot" style="background:#06b6d4"></span>9 EMA</span>
+          <span class="lg-item"><span class="lg-dot" style="background:#ec4899"></span>21 EMA</span>
+          <span class="lg-item"><span class="lg-dot" style="background:#3b82f6"></span>50 EMA</span>
+          <span class="lg-item"><span class="lg-dot" style="background:#f59e0b"></span>200 EMA</span>
+          <span class="lg-item"><span class="lg-dot" style="background:#a855f7"></span>240 EMA</span>
+          <span class="lg-item"><span class="lg-dot" style="border-top:2px dashed #10b981"></span>Pivot</span>
+          <span class="lg-item"><span class="lg-dot" style="border-top:2px dashed #ef4444"></span>Stop</span>`;
+      } else {
+        lg.innerHTML = `
+          <span class="lg-item"><span class="lg-dot" style="background:#3b82f6"></span>MA50</span>
+          <span class="lg-item"><span class="lg-dot" style="background:#f59e0b"></span>MA150</span>
+          <span class="lg-item"><span class="lg-dot" style="background:#a855f7"></span>MA200</span>
+          <span class="lg-item"><span class="lg-dot" style="border-top:2px dashed #10b981"></span>Pivot</span>
+          <span class="lg-item"><span class="lg-dot" style="border-top:2px dashed #ef4444"></span>Stop</span>`;
+      }
+    }
+
+    function getChartSlice() { return chartRange === '3m' ? chartBars.slice(-65) : chartBars; }
+
+    function setChartReadout(bar) {
+      if (!bar) return;
+      const ratio = bar.v50 ? (bar.v / bar.v50).toFixed(2) + 'x' : '-';
+      const volStr = bar.v >= 1e6 ? (bar.v / 1e6).toFixed(2) + 'M' : Math.round(bar.v / 1e3) + 'K';
+      const col = bar.c >= bar.o ? '#34d399' : '#f87171';
+      document.getElementById('chartReadout').innerHTML =
+        `<b style="color:#fff">${bar.d}</b> &nbsp; O:${bar.o.toFixed(2)} H:${bar.h.toFixed(2)} L:${bar.l.toFixed(2)} <b style="color:${col}">C:${bar.c.toFixed(2)}</b> &nbsp; Vol:${volStr} (${ratio})`;
+    }
+
+    function drawChart() {
+      const canvas = document.getElementById('kChart');
+      const data = getChartSlice();
+      if (!data.length) return;
+      const ctx = canvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const W = canvas.clientWidth;
+      const H = canvas.clientHeight;
+      if (!W || !H) return;
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const padL = 8, padR = 54, padT = 12, padB = 22;
+      const plotW = W - padL - padR;
+      const priceH = Math.round((H - padT - padB) * 0.74);
+      const volTop = padT + priceH + 8;
+      const volH = H - padB - volTop;
+
+      const pivot = chartMeta && chartMeta.pivot_price ? chartMeta.pivot_price : null;
+      const stop = chartMeta && chartMeta.stop_price ? chartMeta.stop_price : null;
+
+      let pMin = Infinity, pMax = -Infinity, vMax = 0;
+      for (const b of data) {
+        if (b.l < pMin) pMin = b.l;
+        if (b.h > pMax) pMax = b.h;
+        if (b.ema50 && b.ema50 < pMin) pMin = b.ema50;
+        if (b.v > vMax) vMax = b.v;
+      }
+      if (pivot && pivot < pMax * 1.25) pMax = Math.max(pMax, pivot * 1.015);
+      if (stop && stop > pMin * 0.75) pMin = Math.min(pMin, stop * 0.985);
+      const pPad = (pMax - pMin) * 0.06 || 1;
+      pMin -= pPad; pMax += pPad;
+
+      const xFor = i => padL + ((i + 0.5) / data.length) * plotW;
+      const yPrice = p => padT + ((pMax - p) / (pMax - pMin)) * priceH;
+      const yVol = v => volTop + volH - (v / (Math.max(1, vMax) * 1.12)) * volH;
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.lineWidth = 1;
+      ctx.font = '11px ui-monospace, monospace';
+      ctx.fillStyle = '#8ea0b8';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      for (let s = 0; s <= 4; s++) {
+        const p = pMin + (s / 4) * (pMax - pMin);
+        const y = Math.round(yPrice(p)) + 0.5;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+        ctx.fillText('$' + (p >= 100 ? p.toFixed(0) : p.toFixed(2)), W - padR + 4, y);
+      }
+
+      function drawH(price, color) {
+        if (!price || price < pMin || price > pMax) return;
+        const y = Math.round(yPrice(price)) + 0.5;
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = color;
+        ctx.fillRect(W - padR + 2, y - 8, 50, 16);
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 10.5px ui-monospace, monospace';
+        ctx.fillText(price >= 100 ? price.toFixed(1) : price.toFixed(2), W - padR + 4, y);
+        ctx.restore();
+      }
+      drawH(pivot, '#10b981');
+      drawH(stop, '#ef4444');
+
+      function drawLine(key, color, width = 1.3) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        let started = false;
+        for (let i = 0; i < data.length; i++) {
+          const val = data[i][key];
+          if (val == null || val < pMin || val > pMax) { started = false; continue; }
+          const x = xFor(i), y = yPrice(val);
+          if (!started) { ctx.moveTo(x, y); started = true; } else { ctx.lineTo(x, y); }
+        }
+        ctx.stroke();
+      }
+      if (maMode === 'ema') {
+        drawLine('ema240', '#a855f7', 1.2);
+        drawLine('ema200', '#f59e0b', 1.2);
+        drawLine('ema50', '#3b82f6', 1.4);
+        drawLine('ema21', '#ec4899', 1.2);
+        drawLine('ema9', '#06b6d4', 1.2);
+      } else {
+        drawLine('ma200', '#a855f7', 1.3);
+        drawLine('ma150', '#f59e0b', 1.3);
+        drawLine('ma50', '#3b82f6', 1.4);
+      }
+
+      const cw = Math.max(2, Math.min(8, (plotW / data.length) * 0.66));
+      for (let i = 0; i < data.length; i++) {
+        const b = data[i];
+        const x = xFor(i);
+        const col = b.c >= b.o ? '#10b981' : '#ef4444';
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x, yPrice(b.h)); ctx.lineTo(x, yPrice(b.l)); ctx.stroke();
+
+        const yO = yPrice(b.o), yC = yPrice(b.c);
+        ctx.fillStyle = col;
+        ctx.fillRect(x - cw / 2, Math.min(yO, yC), cw, Math.max(1.5, Math.abs(yC - yO)));
+
+        const vy = yVol(b.v);
+        ctx.globalAlpha = 0.55;
+        ctx.fillRect(x - cw / 2, vy, cw, volTop + volH - vy);
+        ctx.globalAlpha = 1;
+      }
+
+      ctx.strokeStyle = '#3b82f6';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      let vs = false;
+      for (let i = 0; i < data.length; i++) {
+        if (!data[i].v50) continue;
+        const x = xFor(i), y = yVol(data[i].v50);
+        if (!vs) { ctx.moveTo(x, y); vs = true; } else { ctx.lineTo(x, y); }
+      }
+      ctx.stroke();
+
+      ctx.fillStyle = '#8ea0b8';
+      ctx.font = '11px ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      for (let t = 0; t < 5; t++) {
+        const idx = Math.round((t / 4) * (data.length - 1));
+        ctx.fillText(data[idx].d.slice(5), xFor(idx), H - padB + 5);
+      }
+
+      if (hoverIdx >= 0 && hoverIdx < data.length) {
+        const x = xFor(hoverIdx), y = yPrice(data[hoverIdx].c);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(x, padT); ctx.lineTo(x, H - padB);
+        ctx.moveTo(padL, y); ctx.lineTo(W - padR, y);
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        setChartReadout(data[data.length - 1]);
+      }
+    }
+
+    const kCanvas = document.getElementById('kChart');
+    kCanvas.addEventListener('mousemove', e => {
+      const data = getChartSlice();
+      if (!data.length) return;
+      const rect = kCanvas.getBoundingClientRect();
+      const padL = 8, padR = 54;
+      const rel = (e.clientX - rect.left - padL) / (rect.width - padL - padR);
+      const idx = Math.max(0, Math.min(data.length - 1, Math.floor(rel * data.length)));
+      if (idx !== hoverIdx) {
+        hoverIdx = idx;
+        setChartReadout(data[idx]);
+        drawChart();
+      }
+    });
+    kCanvas.addEventListener('mouseleave', () => { hoverIdx = -1; drawChart(); });
+    window.addEventListener('resize', drawChart);
+
+    function openModal(type) {
+      const title = document.getElementById('modalTitle');
+      const body = document.getElementById('modalBody');
+      if (type === 'disclaimer') {
+        title.textContent = '合規免責聲明（Disclaimer / Not Financial Advice）';
+        body.innerHTML = `
+          <p><b>1. 純技術指標量化工具：</b>本網站提供之所有股票篩選結果、VCP 評分、Stage 1–4 階段判斷、EMA 均線排列、樞紐點（Pivot）及止損參考價位，均完全由自動化數學公式根據歷史市場價格計算生成。</p>
+          <p><b>2. 非投資建議：</b>本網站內容僅供數據研究、量化回測及教育參考用途，<b>並不構成任何形式之證券投資建議、買賣推介、財務顧問意見或收益保證</b>。任何提及「適合部署」、「觀察」或「不符合」之字眼，均僅代表該股票是否符合特定數學規則，並非對閣下個人作出之買賣建議。</p>
+          <p><b>3. 數據準確性與延遲：</b>市場行情數據由第三方公開來源提供，可能存在延遲、誤差或中斷。使用本網站作出任何交易決定前，閣下必須自行透過持牌券商核實即時報價、業績日期及基本面資訊。</p>
+          <p><b>4. 風險自負：</b>股票及衍生工具交易涉及高風險，可能導致本金虧損。本網站及其開發者不對任何直接或間接之投資損益承擔法律責任。</p>
+        `;
+      } else if (type === 'privacy') {
+        title.textContent = '私隱政策（Privacy Policy）';
+        body.innerHTML = `
+          <p><b>1. 資料收集：</b>本網站無需註冊即可使用，不會主動收集閣下的姓名、電話或銀行資料。伺服器僅會暫存匿名 IP 用於防止惡意請求及頻率限制（Rate Limiting）。</p>
+          <p><b>2. Google AdSense 廣告與 Cookie：</b>本網站可能使用 Google AdSense 顯示廣告。Google 等第三方廣告供應商會使用 Cookie 根據閣下過往瀏覽本網站或其他網站的紀錄放送相關廣告。閣下可隨時前往 <a href="https://www.google.com/settings/ads" target="_blank" style="color:#60a5fa">Google 廣告設定</a> 選擇停用個人化廣告。</p>
+          <p><b>3. 第三方連結：</b>本網站提供前往 Finviz 等外部圖表網站的連結，外部網站的私隱條款不受本網站控制。</p>
+        `;
+      } else {
+        title.textContent = '關於本工具與數據更新說明';
+        body.innerHTML = `
+          <p><b>計算引擎：</b>本工具以純 Python 量化引擎即時計算 Mark Minervini Trend Template、波動收縮型態（VCP）、Stan Weinstein Stage 1–4 階段分類、相對強弱指數（RS）及 9/21/50/200/240 EMA。</p>
+          <p><b>共享快取架構：</b>公開網站模式下，伺服器會定期於背景統一更新美股池快取，訪客篩選均為毫秒級即時響應；單股即時診斷提供 15 分鐘快取與防濫用保護。</p>
+        `;
+      }
+      document.getElementById('infoModal').classList.add('show');
+    }
+
+    function closeModal() {
+      document.getElementById('infoModal').classList.remove('show');
+    }
+
+    function initAdSense(adsense) {
+      if (!adsense || !adsense.client_id) return;
+      const clientId = adsense.client_id;
+      const script = document.createElement('script');
+      script.async = true;
+      script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(clientId)}`;
+      script.crossOrigin = 'anonymous';
+      document.head.appendChild(script);
+
+      function mountSlot(elId, slotId) {
+        if (!slotId) return;
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.classList.add('active');
+        el.innerHTML = `<ins class="adsbygoogle" style="display:block" data-ad-client="${clientId}" data-ad-slot="${slotId}" data-ad-format="auto" data-full-width-responsive="true"></ins>`;
+        try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {}
+      }
+      mountSlot('adSlotTop', adsense.slot_top);
+      mountSlot('adSlotBottom', adsense.slot_bottom);
+    }
+
+    fetch('/api/meta')
+      .then(r => r.json())
+      .then(meta => { if (meta && meta.adsense) initAdSense(meta.adsense); })
+      .catch(() => {});
+
+    highlightActiveSelects();
+    updateChartButtons();
+    pollStatus();
+  </script>
+</body>
+</html>
