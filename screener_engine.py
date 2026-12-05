@@ -537,6 +537,7 @@ class ScreenerManager:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._spy_cache: tuple[float, list[dict]] = (0.0, [])
+        self._indices_cache: tuple[float, list[dict]] = (0.0, [])
         self._hist_cache: dict[str, tuple[float, list[dict]]] = {}
         self._single_cache: dict[str, tuple[float, dict[str, Any]]] = {}
         self._rate_hits: dict[str, list[float]] = defaultdict(list)
@@ -1151,6 +1152,59 @@ class ScreenerManager:
         }
         self._single_cache[sym] = (time.time(), payload)
         return payload
+
+    def get_market_indices(self) -> list[dict[str, Any]]:
+        """Fetch latest Dow Jones (^DJI), Nasdaq (^IXIC), S&P 500 (^GSPC) quotes with 60s cache."""
+        now = time.time()
+        ts, cached = self._indices_cache
+        if cached and (now - ts) < 60.0:
+            return cached
+
+        defs = [
+            ("^DJI", "道瓊斯"),
+            ("^IXIC", "納斯達克"),
+            ("^GSPC", "標普500"),
+        ]
+        syms = [d[0] for d in defs]
+        out: list[dict[str, Any]] = []
+        try:
+            data = yf.download(
+                syms,
+                period="5d",
+                interval="1d",
+                group_by="ticker",
+                auto_adjust=False,
+                progress=False,
+                threads=True,
+            )
+            for sym, label in defs:
+                try:
+                    df = data[sym] if isinstance(data.columns, pd.MultiIndex) else data
+                    closes = df["Close"].dropna()
+                    if len(closes) >= 2:
+                        last = float(closes.iloc[-1])
+                        prev = float(closes.iloc[-2])
+                        chg = last - prev
+                        pct = (chg / prev * 100.0) if prev else 0.0
+                        date_str = closes.index[-1].strftime("%Y-%m-%d")
+                        out.append(
+                            {
+                                "symbol": sym,
+                                "name": label,
+                                "price": round(last, 2),
+                                "change": round(chg, 2),
+                                "change_pct": round(pct, 2),
+                                "date": date_str,
+                            }
+                        )
+                except Exception:
+                    continue
+        except Exception:
+            pass
+
+        if out:
+            self._indices_cache = (now, out)
+        return out or cached
 
     def get_chart_data(self, symbol: str) -> dict[str, Any]:
         sym = symbol.upper().strip()

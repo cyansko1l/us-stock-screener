@@ -154,6 +154,13 @@ class ScreenerHTTPHandler(BaseHTTPRequestHandler):
             )
             return
 
+        if path == "/api/indices":
+            try:
+                self._send_json({"indices": MANAGER.get_market_indices()})
+            except Exception as e:
+                self._send_json({"indices": [], "error": str(e)})
+            return
+
         if path == "/api/scan/status":
             self._send_json(MANAGER.get_status())
             return

@@ -50,7 +50,22 @@
       font-size: 13px;
       line-height: 1.45;
     }
-    .container { max-width: 1540px; margin: 0 auto; padding: 16px 20px 36px; }
+    .container { max-width: 1540px; margin: 0 auto; padding: 14px 20px 36px; }
+    .indices-bar {
+      background: #070b12; border-bottom: 1px solid var(--border);
+      padding: 8px 20px; font-size: 13px;
+    }
+    .indices-inner {
+      max-width: 1500px; margin: 0 auto; display: flex; flex-wrap: wrap;
+      align-items: center; gap: 10px 24px;
+    }
+    .idx-flag { font-size: 14px; display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+    .idx-item { display: inline-flex; align-items: baseline; gap: 7px; white-space: nowrap; }
+    .idx-name { color: #e6edf7; font-weight: 600; font-size: 13px; }
+    .idx-nums { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; font-weight: 600; }
+    .idx-up { color: #22c55e; }
+    .idx-down { color: #ef4444; }
+    .idx-flat { color: #94a3b8; }
     header {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
       gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border); margin-bottom: 14px;
@@ -227,6 +242,14 @@
   </style>
 </head>
 <body>
+  <!-- TOP US MARKET INDICES BAR (Dow, Nasdaq, S&P 500) -->
+  <div class="indices-bar">
+    <div id="indicesInner" class="indices-inner">
+      <span class="idx-flag">🇺🇸</span>
+      <span style="color:var(--muted); font-size:12px;">正在載入美股三大指數...</span>
+    </div>
+  </div>
+
   <div class="container">
     <header>
       <div class="title-wrap">
@@ -1454,11 +1477,35 @@
       mountSlot('adSlotBottom', adsense.slot_bottom);
     }
 
+    function loadMarketIndices() {
+      fetch('/api/indices')
+        .then(r => r.json())
+        .then(data => {
+          const list = data.indices || [];
+          const el = document.getElementById('indicesInner');
+          if (!list.length) return;
+          const itemsHtml = list.map(idx => {
+            const up = idx.change > 0;
+            const down = idx.change < 0;
+            const cls = up ? 'idx-up' : (down ? 'idx-down' : 'idx-flat');
+            const sign = up ? '+' : '';
+            const priceStr = Number(idx.price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const chgStr = sign + Number(idx.change).toFixed(2);
+            const pctStr = sign + Number(idx.change_pct).toFixed(2) + '%';
+            return `<span class="idx-item"><span class="idx-name">${idx.name}</span><span class="idx-nums ${cls}">${priceStr} ${chgStr} ${pctStr}</span></span>`;
+          }).join('');
+          el.innerHTML = `<span class="idx-flag">🇺🇸</span>${itemsHtml}`;
+        })
+        .catch(() => {});
+    }
+
     fetch('/api/meta')
       .then(r => r.json())
       .then(meta => { if (meta && meta.adsense) initAdSense(meta.adsense); })
       .catch(() => {});
 
+    loadMarketIndices();
+    setInterval(loadMarketIndices, 60000);
     highlightActiveSelects();
     updateChartButtons();
     pollStatus();
