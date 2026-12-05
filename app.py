@@ -23,6 +23,8 @@ STATIC_DIR = os.path.join(BASE_DIR, "static")
 ADSENSE_CLIENT_ID = os.environ.get("ADSENSE_CLIENT_ID", "").strip()
 ADSENSE_SLOT_TOP = os.environ.get("ADSENSE_SLOT_TOP", "").strip()
 ADSENSE_SLOT_BOTTOM = os.environ.get("ADSENSE_SLOT_BOTTOM", "").strip()
+GOOGLE_SITE_VERIFICATION = os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip()
+SITE_URL = os.environ.get("SITE_URL", "").strip().rstrip("/")
 PUBLIC_MODE = os.environ.get("PUBLIC_MODE", "0").strip() in ("1", "true", "yes")
 SCAN_INTERVAL_MINUTES = int(os.environ.get("SCAN_INTERVAL_MINUTES", "30" if PUBLIC_MODE else "0"))
 DEFAULT_SCAN_SIZE = int(os.environ.get("DEFAULT_SCAN_SIZE", "500"))
@@ -63,6 +65,21 @@ class ScreenerHTTPHandler(BaseHTTPRequestHandler):
             return xff.split(",")[0].strip()
         return self.client_address[0] if self.client_address else "unknown"
 
+    def _base_url(self) -> str:
+        if SITE_URL:
+            return SITE_URL
+        proto = self.headers.get("X-Forwarded-Proto", "https")
+        host = self.headers.get("Host", "127.0.0.1:8765")
+        return f"{proto}://{host}"
+
+    def _send_text(self, text: str, content_type: str = "text/plain; charset=utf-8") -> None:
+        raw = text.encode("utf-8")
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
@@ -72,21 +89,47 @@ class ScreenerHTTPHandler(BaseHTTPRequestHandler):
             self._send_json({"ok": True, "public_mode": PUBLIC_MODE})
             return
 
+        if path == "/robots.txt":
+            base = self._base_url()
+            self._send_text(f"User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: {base}/sitemap.xml\n")
+            return
+
+        if path == "/sitemap.xml":
+            base = self._base_url()
+            xml = (
+                '<?xml version="1.0" encoding="UTF-8"?>\n'
+                '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                f"  <url><loc>{base}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>\n"
+                "</urlset>\n"
+            )
+            self._send_text(xml, "application/xml; charset=utf-8")
+            return
+
         if path == "/ads.txt":
             if ADSENSE_CLIENT_ID:
                 pub = ADSENSE_CLIENT_ID.replace("ca-", "")
-                txt = f"google.com, {pub}, DIRECT, f08c47fec0942fa0\n".encode("utf-8")
-                self.send_response(HTTPStatus.OK)
-                self.send_header("Content-Type", "text/plain; charset=utf-8")
-                self.send_header("Content-Length", str(len(txt)))
-                self.end_headers()
-                self.wfile.write(txt)
+                self._send_text(f"google.com, {pub}, DIRECT, f08c47fec0942fa0\n")
                 return
             self.send_error(HTTPStatus.NOT_FOUND, "ads.txt not configured")
             return
 
         if path in ("/", "/index.html"):
-            self._send_file(os.path.join(STATIC_DIR, "index.html"), "text/html; charset=utf-8")
+            filepath = os.path.join(STATIC_DIR, "index.html")
+            if not os.path.isfile(filepath):
+                self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+                return
+            with open(filepath, "r", encoding="utf-8") as f:
+                html = f.read()
+            if GOOGLE_SITE_VERIFICATION:
+                tag = f'<meta name="google-site-verification" content="{GOOGLE_SITE_VERIFICATION}" />'
+                html = html.replace("</head>", f"  {tag}\n</head>", 1)
+            raw = html.encode("utf-8")
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            self.wfile.write(raw)
             return
 
         if path == "/api/meta":
