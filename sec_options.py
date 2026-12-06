@@ -618,6 +618,13 @@ class SecOptionsAnalyzer:
             sentiment_title = "Call / Put 多空成交大致均衡"
             sentiment_summary = f"Call 成交 {call_vol_total:,} 張（${call_prem_total:,.0f}）vs Put {put_vol_total:,} 張（${put_prem_total:,.0f}），P/C 成交量比 {pc_vol_ratio}，偵測到 {len(whale_contracts)} 個大單合約與 {len(unusual_contracts)} 個異動合約。"
 
+        # Keep a rich merged pool (up to 120 active contracts) for client-side column sorting
+        all_active = sorted(
+            contracts,
+            key=lambda x: (x["est_premium_usd"] + x["open_interest"] * 100.0 + x["volume"] * 50.0),
+            reverse=True,
+        )[:120]
+
         res = {
             "symbol": sym,
             "available": True,
@@ -658,6 +665,7 @@ class SecOptionsAnalyzer:
                     "open_interest": put_wall["open_interest"],
                 } if put_wall else None,
             },
+            "all_contracts": all_active,
             "top_contracts": top_by_premium,
             "top_oi_contracts": top_by_oi,
             "top_vol_contracts": top_by_vol,

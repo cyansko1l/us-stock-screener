@@ -224,9 +224,13 @@
     .signal-box.sig-bull { border-color: rgba(16,185,129,0.5); background: rgba(16,185,129,0.08); }
     .signal-box.sig-bear { border-color: rgba(239,68,68,0.5); background: rgba(239,68,68,0.08); }
     .signal-box.sig-warn { border-color: rgba(245,158,11,0.5); background: rgba(245,158,11,0.08); }
-    .sub-table-wrap { max-height: 310px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: rgba(11,17,26,0.7); }
+    .sub-table-wrap { max-height: 340px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: rgba(11,17,26,0.7); }
     .sub-table-wrap table { font-size: 11.5px; }
     .sub-table-wrap th { background: #121c2b; }
+    th.sortable { cursor: pointer; user-select: none; transition: color 0.12s, background 0.12s; }
+    th.sortable:hover { color: #fff; background: #1a2940; }
+    th.sortable.sort-active { color: #60a5fa; }
+    .sort-ind { margin-left: 3px; font-size: 10px; opacity: 0.75; }
 
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 10px; margin-bottom: 14px; }
     .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; }
@@ -801,8 +805,13 @@
     let loadedInsidersSym = null;
     let loadedOptionsSym = null;
     let lastOptionsData = null;
-    let optionsSubView = 'whale';
+    let lastInsidersData = null;
+    let optionsSubView = 'all';
     let optionsSideFilter = 'ALL';
+    let optSortKey = 'est_premium_usd';
+    let optSortDir = 'desc'; // 'asc' | 'desc'
+    let insSortKey = 'tx_date';
+    let insSortDir = 'desc';
 
     function fmtUsd(val) {
       if (val == null || isNaN(val)) return '$0';
@@ -839,10 +848,23 @@
         const d = await r.json();
         if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
         loadedInsidersSym = sym;
+        lastInsidersData = d;
+        insSortKey = 'tx_date';
+        insSortDir = 'desc';
         renderInsiders(d);
       } catch (e) {
         box.innerHTML = `<div class="signal-box sig-bear">❌ 載入 SEC Form 4 數據失敗：${e.message}</div>`;
       }
+    }
+
+    function sortInsidersBy(key) {
+      if (insSortKey === key) {
+        insSortDir = insSortDir === 'desc' ? 'asc' : 'desc';
+      } else {
+        insSortKey = key;
+        insSortDir = (key === 'insider_name' || key === 'label') ? 'asc' : 'desc';
+      }
+      if (lastInsidersData) renderInsiders(lastInsidersData);
     }
 
     function renderInsiders(d) {
@@ -854,7 +876,20 @@
       const s = d.summary || {};
       const sigCls = d.signal === 'bullish' ? 'sig-bull' : (d.signal === 'bearish' ? 'sig-bear' : (d.signal === 'mixed' ? 'sig-warn' : ''));
       const sigIcon = d.signal === 'bullish' ? '🟢' : (d.signal === 'bearish' ? '🔴' : (d.signal === 'mixed' ? '🟡' : '⚪'));
-      const txs = d.transactions || [];
+      const txs = [...(d.transactions || [])];
+      const mult = insSortDir === 'asc' ? 1 : -1;
+      txs.sort((a, b) => {
+        const va = a[insSortKey], vb = b[insSortKey];
+        if (typeof va === 'number' || typeof vb === 'number') return ((va || 0) - (vb || 0)) * mult;
+        return String(va || '').localeCompare(String(vb || '')) * mult;
+      });
+
+      const thIns = (key, label) => {
+        const active = insSortKey === key;
+        const arrow = active ? (insSortDir === 'asc' ? '▲' : '▼') : '⇅';
+        return `<th class="sortable ${active ? 'sort-active' : ''}" onclick="sortInsidersBy('${key}')">${label}<span class="sort-ind">${arrow}</span></th>`;
+      };
+
       const rowsHtml = txs.length
         ? txs.map(t => {
             const bCls = t.action === 'buy' ? 'b-green' : (t.action === 'sell' ? 'b-red' : 'b-gray');
@@ -889,11 +924,11 @@
         </div>
         <div class="sub-table-wrap">
           <table>
-            <thead><tr><th>交易日期</th><th>高管姓名 / 職位</th><th>交易類型</th><th>股數</th><th>均價</th><th>估算金額</th><th>來源</th></tr></thead>
+            <thead><tr>${thIns('tx_date','交易日期')}${thIns('insider_name','高管姓名 / 職位')}${thIns('label','交易類型')}${thIns('shares','股數')}${thIns('price','均價')}${thIns('value_usd','估算金額')}<th>來源</th></tr></thead>
             <tbody>${rowsHtml}</tbody>
           </table>
         </div>
-        <div style="font-size:11px; color:var(--muted); margin-top:6px;">數據來源：美國證監會（SEC EDGAR）公開 Form 4 XML 文件。Code P 為公開買入、Code S 為公開賣出；Code M/A/F 屬期權行權、股權激勵或自動扣稅，僅供量化研究參考。</div>
+        <div style="font-size:11px; color:var(--muted); margin-top:6px;">點擊表頭任何欄位即可即時切換升序／降序排列。數據來源：美國證監會（SEC EDGAR）公開 Form 4 XML 文件，僅供量化研究參考。</div>
       `;
     }
 
@@ -907,7 +942,9 @@
         if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
         loadedOptionsSym = sym;
         lastOptionsData = d;
-        optionsSubView = 'whale';
+        optionsSubView = 'all';
+        optSortKey = 'est_premium_usd';
+        optSortDir = 'desc';
         renderOptions();
       } catch (e) {
         box.innerHTML = `<div class="signal-box sig-bear">❌ 載入期權鏈數據失敗：${e.message}</div>`;
@@ -916,7 +953,30 @@
 
     function setOptionsSubView(mode) {
       optionsSubView = mode;
+      if (mode === 'oi') { optSortKey = 'open_interest'; optSortDir = 'desc'; }
+      else if (mode === 'whale') { optSortKey = 'est_premium_usd'; optSortDir = 'desc'; }
+      else if (mode === 'unusual') { optSortKey = 'vol_oi'; optSortDir = 'desc'; }
+      else if (mode === 'vol') { optSortKey = 'volume'; optSortDir = 'desc'; }
       renderOptions();
+    }
+
+    function sortOptionsBy(key) {
+      optionsSubView = 'all';
+      if (optSortKey === key) {
+        optSortDir = optSortDir === 'desc' ? 'asc' : 'desc';
+      } else {
+        optSortKey = key;
+        optSortDir = (key === 'expiration' || key === 'side' || key === 'strike') ? 'asc' : 'desc';
+      }
+      renderOptions();
+    }
+
+    function optSignalRank(c) {
+      let score = 0;
+      if (c.is_hedge) score += 4;
+      if (c.is_whale) score += 2;
+      if (c.is_unusual) score += 1;
+      return score;
     }
 
     function setOptionsSideFilter(side) {
@@ -939,14 +999,35 @@
       const hedgeCls = h.level === '高' ? 'sig-warn' : (h.level === '中' ? 'sig-warn' : '');
       const hedgeBadge = h.level === '高' ? '<span class="badge b-red">對沖訊號：高</span>' : (h.level === '中' ? '<span class="badge b-amber">對沖訊號：中</span>' : '<span class="badge b-green">對沖訊號：低</span>');
 
-      let list = d.top_contracts || [];
-      if (optionsSubView === 'oi') list = d.top_oi_contracts || [];
-      else if (optionsSubView === 'vol') list = d.top_vol_contracts || [];
-      else if (optionsSubView === 'unusual') list = d.unusual_contracts || [];
-
+      // Use full merged active pool so clicking ANY header re-ranks across all active contracts
+      let list = [...(d.all_contracts || d.top_contracts || [])];
+      if (optionsSubView === 'unusual') {
+        list = [...(d.unusual_contracts || list)];
+      }
       if (optionsSideFilter !== 'ALL') {
         list = list.filter(c => c.side === optionsSideFilter);
       }
+
+      const mult = optSortDir === 'asc' ? 1 : -1;
+      list.sort((a, b) => {
+        if (optSortKey === 'signal') {
+          const diff = (optSignalRank(a) - optSignalRank(b)) * mult;
+          return diff !== 0 ? diff : (b.est_premium_usd - a.est_premium_usd);
+        }
+        const va = a[optSortKey], vb = b[optSortKey];
+        if (typeof va === 'number' || typeof vb === 'number') {
+          return ((va ?? -1) - (vb ?? -1)) * mult;
+        }
+        const cmp = String(va || '').localeCompare(String(vb || '')) * mult;
+        return cmp !== 0 ? cmp : (b.est_premium_usd - a.est_premium_usd);
+      });
+      list = list.slice(0, 30);
+
+      const thOpt = (key, label) => {
+        const active = optSortKey === key;
+        const arrow = active ? (optSortDir === 'asc' ? '▲' : '▼') : '⇅';
+        return `<th class="sortable ${active ? 'sort-active' : ''}" onclick="sortOptionsBy('${key}')">${label}<span class="sort-ind">${arrow}</span></th>`;
+      };
 
       const cw = s.call_wall;
       const pw = s.put_wall;
@@ -959,14 +1040,15 @@
         : '';
 
       const rowsHtml = list.length
-        ? list.map(c => {
+        ? list.map((c, idx) => {
             const sideBadge = c.side === 'CALL' ? '<span class="badge b-green">CALL 看漲</span>' : '<span class="badge b-red">PUT 看跌</span>';
             const flagsHtml = (c.flags || []).map(f => {
               const fc = f === '大單' ? 'b-blue' : (f === '異動' ? 'b-amber' : 'b-red');
               return `<span class="badge ${fc}">${f}</span>`;
             }).join(' ');
-            const oiStyle = optionsSubView === 'oi' ? 'color:#60a5fa; font-weight:700;' : '';
+            const oiStyle = optSortKey === 'open_interest' ? 'color:#60a5fa; font-weight:700;' : '';
             return `<tr>
+              <td class="mono" style="color:var(--muted)">${idx + 1}</td>
               <td>${sideBadge}</td>
               <td class="mono">${c.expiration}</td>
               <td class="mono"><b>$${c.strike.toFixed(2)}</b> <span style="font-size:10.5px; color:var(--muted)">(${c.moneyness} ${c.dist_pct > 0 ? '+' : ''}${c.dist_pct}%)</span></td>
@@ -979,7 +1061,7 @@
               <td>${flagsHtml || '<span class="badge b-gray">一般</span>'}</td>
             </tr>`;
           }).join('')
-        : `<tr><td colspan="10" style="text-align:center; padding:18px; color:var(--muted);">暫無符合方向的活躍期權合約</td></tr>`;
+        : `<tr><td colspan="11" style="text-align:center; padding:18px; color:var(--muted);">暫無符合方向的活躍期權合約</td></tr>`;
 
       box.innerHTML = `
         <div class="signal-box ${sigCls}">
@@ -1009,12 +1091,13 @@
 
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin:8px 0; flex-wrap:wrap;">
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button class="btn ${optionsSubView === 'oi' ? 'btn-primary' : ''}" style="padding:5px 10px;" onclick="setOptionsSubView('oi')">🏦 未平倉 OI 排行（最高排第 1）</button>
-            <button class="btn ${optionsSubView === 'whale' ? 'btn-primary' : ''}" style="padding:5px 10px;" onclick="setOptionsSubView('whale')">🐋 大單金額排行</button>
-            <button class="btn ${optionsSubView === 'unusual' ? 'btn-primary' : ''}" style="padding:5px 10px;" onclick="setOptionsSubView('unusual')">🔥 Vol &gt; OI 異動排行</button>
-            <button class="btn ${optionsSubView === 'vol' ? 'btn-primary' : ''}" style="padding:5px 10px;" onclick="setOptionsSubView('vol')">📊 成交量排行</button>
+            <button class="btn ${optSortKey === 'open_interest' ? 'btn-primary' : ''}" style="padding:5px 10px;" onclick="setOptionsSubView('oi')">🏦 未平倉 OI</button>
+            <button class="btn ${optSortKey === 'est_premium_usd' ? 'btn-primary' : ''}" style="padding:5px 10px;" onclick="setOptionsSubView('whale')">🐋 大單金額</button>
+            <button class="btn ${optSortKey === 'vol_oi' ? 'btn-primary' : ''}" style="padding:5px 10px;" onclick="setOptionsSubView('unusual')">🔥 Vol &gt; OI 異動</button>
+            <button class="btn ${optSortKey === 'volume' ? 'btn-primary' : ''}" style="padding:5px 10px;" onclick="setOptionsSubView('vol')">📊 成交量</button>
           </div>
-          <div style="display:flex; gap:5px;">
+          <div style="display:flex; gap:5px; align-items:center;">
+            <span style="font-size:11px; color:var(--muted); margin-right:4px;">點擊表頭即可即時排序</span>
             <button class="btn ${optionsSideFilter === 'ALL' ? 'btn-primary' : ''}" style="padding:4px 8px; font-size:11px;" onclick="setOptionsSideFilter('ALL')">全部</button>
             <button class="btn ${optionsSideFilter === 'CALL' ? 'btn-green' : ''}" style="padding:4px 8px; font-size:11px;" onclick="setOptionsSideFilter('CALL')">只看 CALL</button>
             <button class="btn ${optionsSideFilter === 'PUT' ? 'btn-amber' : ''}" style="padding:4px 8px; font-size:11px;" onclick="setOptionsSideFilter('PUT')">只看 PUT</button>
@@ -1023,11 +1106,11 @@
 
         <div class="sub-table-wrap">
           <table>
-            <thead><tr><th>方向</th><th>到期日</th><th>行使價 (價內外)</th><th>參考價</th><th>成交量</th><th>未平倉 OI</th><th>Vol/OI</th><th>IV%</th><th>估算成交額</th><th>訊號</th></tr></thead>
+            <thead><tr><th>#</th>${thOpt('side','方向')}${thOpt('expiration','到期日')}${thOpt('strike','行使價 (價內外)')}${thOpt('price','參考價')}${thOpt('volume','成交量')}${thOpt('open_interest','未平倉 OI')}${thOpt('vol_oi','Vol/OI')}${thOpt('iv_pct','IV%')}${thOpt('est_premium_usd','估算成交額')}${thOpt('signal','訊號')}</tr></thead>
             <tbody>${rowsHtml}</tbody>
           </table>
         </div>
-        <div style="font-size:11px; color:var(--muted); margin-top:6px;">註：基於公開期權鏈快照估算大額權利金（成交量 × 中間價 × 100）與 Vol/OI 新開倉異動，非交易所逐筆買賣盤方向（OPRA Tape），僅供研究參考。</div>
+        <div style="font-size:11px; color:var(--muted); margin-top:6px;">點擊上方任何表頭欄位（如「到期日」、「未平倉 OI」、「訊號」、「行使價」等）即可即時切換排行榜順序，再按一下切換升序 ▲ / 降序 ▼。數據僅供研究參考。</div>
       `;
     }
 
