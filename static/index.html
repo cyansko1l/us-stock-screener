@@ -629,7 +629,7 @@
         </div>
         <div class="field">
           <label>排序方式</label>
-          <select id="sortBy" onchange="onFilterChange()">
+          <select id="sortBy" onchange="onSortDropdownChange()">
             <option value="score">綜合 VCP 評分（高→低）</option>
             <option value="rs">RS 加權強弱（高→低）</option>
             <option value="pivot">最貼近樞紐點</option>
@@ -676,18 +676,18 @@
         <div class="table-wrap">
           <table>
             <thead>
-              <tr>
+              <tr id="mainTableHead">
                 <th>#</th>
-                <th>股票</th>
-                <th>現價 / 市值</th>
-                <th>50日均量</th>
-                <th>RS (vs SPY)</th>
-                <th>EMA 排列</th>
-                <th>評分 / 狀態</th>
-                <th>型態 / 收縮</th>
-                <th>樞紐點 (距現價)</th>
-                <th>止損 (風險)</th>
-                <th>縮量比</th>
+                <th class="sortable" data-mkey="symbol" onclick="sortMainBy('symbol')">股票<span class="sort-ind">⇅</span></th>
+                <th class="sortable" data-mkey="market_cap_b" onclick="sortMainBy('market_cap_b')">現價 / 市值<span class="sort-ind">⇅</span></th>
+                <th class="sortable" data-mkey="dollar_vol_m" onclick="sortMainBy('dollar_vol_m')">50日均量<span class="sort-ind">⇅</span></th>
+                <th class="sortable" data-mkey="weighted_rs" onclick="sortMainBy('weighted_rs')">RS (vs SPY)<span class="sort-ind">⇅</span></th>
+                <th class="sortable" data-mkey="ema_rank" onclick="sortMainBy('ema_rank')">EMA 排列<span class="sort-ind">⇅</span></th>
+                <th class="sortable sort-active" data-mkey="composite_score" onclick="sortMainBy('composite_score')">評分 / 狀態<span class="sort-ind">▼</span></th>
+                <th class="sortable" data-mkey="pattern_rank" onclick="sortMainBy('pattern_rank')">型態 / 收縮<span class="sort-ind">⇅</span></th>
+                <th class="sortable" data-mkey="pivot_dist" onclick="sortMainBy('pivot_dist')">樞紐點 (距現價)<span class="sort-ind">⇅</span></th>
+                <th class="sortable" data-mkey="risk_pct" onclick="sortMainBy('risk_pct')">止損 (風險)<span class="sort-ind">⇅</span></th>
+                <th class="sortable" data-mkey="dry_up_ratio" onclick="sortMainBy('dry_up_ratio')">縮量比<span class="sort-ind">⇅</span></th>
               </tr>
             </thead>
             <tbody id="resultsBody">
@@ -812,6 +812,60 @@
     let optSortDir = 'desc'; // 'asc' | 'desc'
     let insSortKey = 'tx_date';
     let insSortDir = 'desc';
+    let mainSortKey = 'composite_score';
+    let mainSortDir = 'desc';
+
+    function onSortDropdownChange() {
+      const v = document.getElementById('sortBy').value;
+      const map = {
+        score: ['composite_score', 'desc'],
+        rs: ['weighted_rs', 'desc'],
+        pivot: ['pivot_dist', 'asc'],
+        risk: ['risk_pct', 'asc'],
+        dryup: ['dry_up_ratio', 'asc'],
+        mcap: ['market_cap_b', 'desc'],
+      };
+      const pair = map[v] || ['composite_score', 'desc'];
+      mainSortKey = pair[0];
+      mainSortDir = pair[1];
+      updateMainSortHeaders();
+      renderTable();
+    }
+
+    function sortMainBy(key) {
+      if (mainSortKey === key) {
+        mainSortDir = mainSortDir === 'desc' ? 'asc' : 'desc';
+      } else {
+        mainSortKey = key;
+        mainSortDir = (key === 'symbol' || key === 'pivot_dist' || key === 'risk_pct' || key === 'dry_up_ratio') ? 'asc' : 'desc';
+      }
+      updateMainSortHeaders();
+      renderTable();
+    }
+
+    function updateMainSortHeaders() {
+      document.querySelectorAll('#mainTableHead th.sortable').forEach(th => {
+        const active = th.dataset.mkey === mainSortKey;
+        th.classList.toggle('sort-active', active);
+        const ind = th.querySelector('.sort-ind');
+        if (ind) ind.textContent = active ? (mainSortDir === 'asc' ? '▲' : '▼') : '⇅';
+      });
+    }
+
+    function mainEmaScore(r) {
+      if (r.ema_perfect_bull) return 5;
+      return [r.ema9_gt_21, r.ema21_gt_50, r.ema50_gt_200, r.ema200_gt_240].filter(Boolean).length;
+    }
+
+    function mainPatternScore(r) {
+      let s = 0;
+      if (r.valid_vcp) s += 16;
+      if (r.focus) s += 8;
+      if (r.breakout_today) s += 4;
+      if (r.setup_candidate) s += 2;
+      if (r.stage === 2) s += 1;
+      return s;
+    }
 
     function fmtUsd(val) {
       if (val == null || isNaN(val)) return '$0';
@@ -1638,13 +1692,32 @@
         return true;
       });
 
+      const mult = mainSortDir === 'asc' ? 1 : -1;
       rows.sort((a, b) => {
-        if (sortBy === 'rs') return (b.weighted_rs || -999) - (a.weighted_rs || -999);
-        if (sortBy === 'pivot') return Math.abs(a.dist_to_pivot_pct ?? 999) - Math.abs(b.dist_to_pivot_pct ?? 999);
-        if (sortBy === 'risk') return (a.risk_pct ?? 999) - (b.risk_pct ?? 999);
-        if (sortBy === 'dryup') return (a.dry_up_ratio ?? 999) - (b.dry_up_ratio ?? 999);
-        if (sortBy === 'mcap') return b.market_cap_b - a.market_cap_b;
-        return b.composite_score - a.composite_score;
+        if (mainSortKey === 'symbol') {
+          return String(a.symbol).localeCompare(String(b.symbol)) * mult;
+        }
+        if (mainSortKey === 'ema_rank') {
+          const d = (mainEmaScore(a) - mainEmaScore(b)) * mult;
+          return d !== 0 ? d : (b.composite_score - a.composite_score);
+        }
+        if (mainSortKey === 'pattern_rank') {
+          const d = (mainPatternScore(a) - mainPatternScore(b)) * mult;
+          return d !== 0 ? d : (b.composite_score - a.composite_score);
+        }
+        if (mainSortKey === 'pivot_dist') {
+          const va = a.dist_to_pivot_pct != null ? Math.abs(a.dist_to_pivot_pct) : (mainSortDir === 'asc' ? 9999 : -1);
+          const vb = b.dist_to_pivot_pct != null ? Math.abs(b.dist_to_pivot_pct) : (mainSortDir === 'asc' ? 9999 : -1);
+          return (va - vb) * mult;
+        }
+        if (mainSortKey === 'risk_pct' || mainSortKey === 'dry_up_ratio') {
+          const va = a[mainSortKey] != null ? a[mainSortKey] : (mainSortDir === 'asc' ? 9999 : -1);
+          const vb = b[mainSortKey] != null ? b[mainSortKey] : (mainSortDir === 'asc' ? 9999 : -1);
+          return (va - vb) * mult;
+        }
+        const va = a[mainSortKey] ?? -9999;
+        const vb = b[mainSortKey] ?? -9999;
+        return (va - vb) * mult;
       });
       return rows;
     }
