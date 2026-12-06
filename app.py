@@ -159,6 +159,25 @@ class ScreenerHTTPHandler(BaseHTTPRequestHandler):
             self.wfile.write(raw)
             return
 
+        if path in ("/favicon.svg", "/favicon.ico", "/favicon.png", "/apple-touch-icon.png"):
+            fname = "favicon.png" if path == "/apple-touch-icon.png" else path.lstrip("/")
+            mime = (
+                "image/svg+xml"
+                if fname.endswith(".svg")
+                else ("image/x-icon" if fname.endswith(".ico") else "image/png")
+            )
+            fpath = os.path.join(STATIC_DIR, fname)
+            if os.path.exists(fpath):
+                with open(fpath, "rb") as f:
+                    raw = f.read()
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", mime)
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Cache-Control", "public, max-age=86400")
+                self.end_headers()
+                self.wfile.write(raw)
+                return
+
         if path == "/api/meta":
             self._send_json(
                 {

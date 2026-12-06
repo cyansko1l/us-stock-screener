@@ -48,6 +48,10 @@ def _render_layout(
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="180x180" href="/favicon.png" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <title>{title} · USStockScan 美股即時篩選器</title>
   <meta name="description" content="{description}" />
   <meta name="robots" content="index, follow" />
