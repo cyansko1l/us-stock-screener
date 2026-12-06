@@ -802,6 +802,7 @@
     let loadedOptionsSym = null;
     let lastOptionsData = null;
     let optionsSubView = 'whale';
+    let optionsSideFilter = 'ALL';
 
     function fmtUsd(val) {
       if (val == null || isNaN(val)) return '$0';
@@ -918,6 +919,11 @@
       renderOptions();
     }
 
+    function setOptionsSideFilter(side) {
+      optionsSideFilter = side;
+      renderOptions();
+    }
+
     function renderOptions() {
       const box = document.getElementById('optionsContent');
       const d = lastOptionsData;
@@ -933,7 +939,25 @@
       const hedgeCls = h.level === '高' ? 'sig-warn' : (h.level === '中' ? 'sig-warn' : '');
       const hedgeBadge = h.level === '高' ? '<span class="badge b-red">對沖訊號：高</span>' : (h.level === '中' ? '<span class="badge b-amber">對沖訊號：中</span>' : '<span class="badge b-green">對沖訊號：低</span>');
 
-      const list = optionsSubView === 'unusual' ? (d.unusual_contracts || []) : (d.top_contracts || []);
+      let list = d.top_contracts || [];
+      if (optionsSubView === 'oi') list = d.top_oi_contracts || [];
+      else if (optionsSubView === 'vol') list = d.top_vol_contracts || [];
+      else if (optionsSubView === 'unusual') list = d.unusual_contracts || [];
+
+      if (optionsSideFilter !== 'ALL') {
+        list = list.filter(c => c.side === optionsSideFilter);
+      }
+
+      const cw = s.call_wall;
+      const pw = s.put_wall;
+      const wallsTxt = (cw || pw)
+        ? `<div style="font-size:11.5px; color:var(--muted); margin-top:5px;">最大未平倉牆：` +
+          (cw ? `<span style="color:#34d399; font-weight:700;">Call 第 1：$${cw.strike}（${cw.expiration} · OI ${cw.open_interest.toLocaleString('en-US')}）</span>` : '') +
+          (cw && pw ? ' &nbsp;｜&nbsp; ' : '') +
+          (pw ? `<span style="color:#f87171; font-weight:700;">Put 第 1：$${pw.strike}（${pw.expiration} · OI ${pw.open_interest.toLocaleString('en-US')}）</span>` : '') +
+          `</div>`
+        : '';
+
       const rowsHtml = list.length
         ? list.map(c => {
             const sideBadge = c.side === 'CALL' ? '<span class="badge b-green">CALL 看漲</span>' : '<span class="badge b-red">PUT 看跌</span>';
@@ -941,20 +965,21 @@
               const fc = f === '大單' ? 'b-blue' : (f === '異動' ? 'b-amber' : 'b-red');
               return `<span class="badge ${fc}">${f}</span>`;
             }).join(' ');
+            const oiStyle = optionsSubView === 'oi' ? 'color:#60a5fa; font-weight:700;' : '';
             return `<tr>
               <td>${sideBadge}</td>
               <td class="mono">${c.expiration}</td>
               <td class="mono"><b>$${c.strike.toFixed(2)}</b> <span style="font-size:10.5px; color:var(--muted)">(${c.moneyness} ${c.dist_pct > 0 ? '+' : ''}${c.dist_pct}%)</span></td>
               <td class="mono">$${c.price.toFixed(2)}</td>
               <td class="mono" style="font-weight:700">${c.volume.toLocaleString('en-US')}</td>
-              <td class="mono">${c.open_interest.toLocaleString('en-US')}</td>
+              <td class="mono" style="${oiStyle}">${c.open_interest.toLocaleString('en-US')}</td>
               <td class="mono" style="color:${c.vol_oi >= 1.2 ? '#fbbf24' : 'var(--text)'}; font-weight:${c.vol_oi >= 1.2 ? '700' : '400'}">${c.vol_oi.toFixed(2)}x</td>
               <td class="mono">${c.iv_pct != null ? c.iv_pct.toFixed(1) + '%' : '-'}</td>
               <td class="mono" style="font-weight:700; color:${c.side === 'CALL' ? '#34d399' : '#f87171'}">${fmtUsd(c.est_premium_usd)}</td>
               <td>${flagsHtml || '<span class="badge b-gray">一般</span>'}</td>
             </tr>`;
           }).join('')
-        : `<tr><td colspan="10" style="text-align:center; padding:18px; color:var(--muted);">暫無活躍期權合約成交</td></tr>`;
+        : `<tr><td colspan="10" style="text-align:center; padding:18px; color:var(--muted);">暫無符合方向的活躍期權合約</td></tr>`;
 
       box.innerHTML = `
         <div class="signal-box ${sigCls}">
@@ -964,6 +989,7 @@
           </div>
           <div style="color:var(--muted); margin-top:4px;">${d.sentiment_summary}</div>
           <div style="font-size:11px; color:#93c5fd; margin-top:4px;">分析到期日：${(d.expirations_analyzed || []).join(' · ')}</div>
+          ${wallsTxt}
         </div>
 
         <div class="signal-box ${hedgeCls}">
@@ -981,9 +1007,18 @@
           <div class="mini-kpi"><div class="mk-l">大單 / 異動合約 · ATM IV</div><div class="mk-v">${s.whale_count || 0} 大單 / ${s.unusual_count || 0} 異動 <span style="font-size:11px; color:var(--muted)">· IV ${s.avg_atm_iv_pct != null ? s.avg_atm_iv_pct + '%' : '-'}</span></div></div>
         </div>
 
-        <div style="display:flex; gap:8px; margin:8px 0; flex-wrap:wrap;">
-          <button class="btn ${optionsSubView === 'whale' ? 'btn-primary' : ''}" style="padding:5px 10px;" onclick="setOptionsSubView('whale')">🐋 大單金額排行（Top 16）</button>
-          <button class="btn ${optionsSubView === 'unusual' ? 'btn-primary' : ''}" style="padding:5px 10px;" onclick="setOptionsSubView('unusual')">🔥 Vol &gt; OI 異動排行（Top 10）</button>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin:8px 0; flex-wrap:wrap;">
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn ${optionsSubView === 'oi' ? 'btn-primary' : ''}" style="padding:5px 10px;" onclick="setOptionsSubView('oi')">🏦 未平倉 OI 排行（最高排第 1）</button>
+            <button class="btn ${optionsSubView === 'whale' ? 'btn-primary' : ''}" style="padding:5px 10px;" onclick="setOptionsSubView('whale')">🐋 大單金額排行</button>
+            <button class="btn ${optionsSubView === 'unusual' ? 'btn-primary' : ''}" style="padding:5px 10px;" onclick="setOptionsSubView('unusual')">🔥 Vol &gt; OI 異動排行</button>
+            <button class="btn ${optionsSubView === 'vol' ? 'btn-primary' : ''}" style="padding:5px 10px;" onclick="setOptionsSubView('vol')">📊 成交量排行</button>
+          </div>
+          <div style="display:flex; gap:5px;">
+            <button class="btn ${optionsSideFilter === 'ALL' ? 'btn-primary' : ''}" style="padding:4px 8px; font-size:11px;" onclick="setOptionsSideFilter('ALL')">全部</button>
+            <button class="btn ${optionsSideFilter === 'CALL' ? 'btn-green' : ''}" style="padding:4px 8px; font-size:11px;" onclick="setOptionsSideFilter('CALL')">只看 CALL</button>
+            <button class="btn ${optionsSideFilter === 'PUT' ? 'btn-amber' : ''}" style="padding:4px 8px; font-size:11px;" onclick="setOptionsSideFilter('PUT')">只看 PUT</button>
+          </div>
         </div>
 
         <div class="sub-table-wrap">

@@ -513,7 +513,7 @@ class SecOptionsAnalyzer:
                     otm_put_vol += vol
                     otm_put_prem += est_prem
 
-            if vol <= 0:
+            if vol <= 0 and oi <= 0:
                 continue
 
             is_unusual = bool(vol >= 300 and oi > 0 and vol_oi >= 1.2) or bool(vol >= 1000 and oi == 0)
@@ -559,13 +559,33 @@ class SecOptionsAnalyzer:
         unusual_contracts = [c for c in contracts if c["is_unusual"]]
         hedge_contracts = [c for c in contracts if c["is_hedge"]]
 
-        # Sort top by estimated dollar premium
-        top_by_premium = sorted(contracts, key=lambda x: (x["est_premium_usd"], x["volume"]), reverse=True)[:16]
+        # Sort top views: by estimated dollar premium, by Open Interest (OI), by Volume, and by Vol/OI unusual spikes
+        top_by_premium = sorted(
+            [c for c in contracts if c["volume"] > 0],
+            key=lambda x: (x["est_premium_usd"], x["volume"]),
+            reverse=True,
+        )[:20]
+        top_by_oi = sorted(
+            [c for c in contracts if c["open_interest"] > 0],
+            key=lambda x: (x["open_interest"], x["volume"]),
+            reverse=True,
+        )[:20]
+        top_by_vol = sorted(
+            [c for c in contracts if c["volume"] > 0],
+            key=lambda x: (x["volume"], x["est_premium_usd"]),
+            reverse=True,
+        )[:20]
         top_unusual = sorted(
             [c for c in contracts if c["volume"] >= 200],
             key=lambda x: (x["vol_oi"], x["est_premium_usd"]),
             reverse=True,
-        )[:10]
+        )[:16]
+
+        # Highest Open Interest Call (Call Wall) & Put (Put Wall)
+        call_oi_sorted = sorted([c for c in contracts if c["side"] == "CALL" and c["open_interest"] > 0], key=lambda x: x["open_interest"], reverse=True)
+        put_oi_sorted = sorted([c for c in contracts if c["side"] == "PUT" and c["open_interest"] > 0], key=lambda x: x["open_interest"], reverse=True)
+        call_wall = call_oi_sorted[0] if call_oi_sorted else None
+        put_wall = put_oi_sorted[0] if put_oi_sorted else None
 
         # Hedging & Sentiment Assessment
         hedging_detected = False
@@ -627,8 +647,20 @@ class SecOptionsAnalyzer:
                 "avg_atm_iv_pct": avg_atm_iv,
                 "whale_count": len(whale_contracts),
                 "unusual_count": len(unusual_contracts),
+                "call_wall": {
+                    "strike": call_wall["strike"],
+                    "expiration": call_wall["expiration"],
+                    "open_interest": call_wall["open_interest"],
+                } if call_wall else None,
+                "put_wall": {
+                    "strike": put_wall["strike"],
+                    "expiration": put_wall["expiration"],
+                    "open_interest": put_wall["open_interest"],
+                } if put_wall else None,
             },
             "top_contracts": top_by_premium,
+            "top_oi_contracts": top_by_oi,
+            "top_vol_contracts": top_by_vol,
             "unusual_contracts": top_unusual,
             "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         }
