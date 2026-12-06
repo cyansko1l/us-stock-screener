@@ -276,6 +276,161 @@ class SecOptionsAnalyzer:
     # ------------------------------------------------------------------
     # 2. Options Flow, Unusual Activity & Hedging Analysis
     # ------------------------------------------------------------------
+    def _fetch_options_nasdaq(self, sym: str) -> tuple[list[str], list[dict[str, Any]], float]:
+        """Cloud-safe primary options chain source via NASDAQ official API (zero HTTP 401 on Render)."""
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+            "Accept": "application/json, text/plain, */*",
+        }
+        rows = []
+        last_trade_price = 0.0
+        for asset_class in ("stocks", "etf"):
+            url = (
+                f"https://api.nasdaq.com/api/quote/{sym}/option-chain"
+                f"?assetclass={asset_class}&limit=600&fromdate=all&todate=undefined"
+                f"&excode=oprac&callput=callput&money=all&type=all"
+            )
+            try:
+                r = requests.get(url, headers=headers, timeout=20)
+                if r.status_code != 200:
+                    continue
+                payload = r.json()
+                data = payload.get("data") or {}
+                tbl = (data.get("table") or {}).get("rows") or []
+                if tbl:
+                    rows = tbl
+                    lt_str = str(data.get("lastTrade") or "")
+                    if "$" in lt_str:
+                        try:
+                            part = lt_str.split("$", 1)[1].split(" ", 1)[0].replace(",", "")
+                            last_trade_price = float(part)
+                        except Exception:
+                            pass
+                    break
+            except Exception:
+                continue
+
+        if not rows:
+            return [], [], last_trade_price
+
+        def parse_num(s: Any) -> float:
+            txt = str(s or "").replace(",", "").replace("$", "").strip()
+            if not txt or txt == "--":
+                return 0.0
+            try:
+                return float(txt)
+            except ValueError:
+                return 0.0
+
+        def parse_exp_label(label: str) -> str:
+            txt = (label or "").strip()
+            for fmt in ("%B %d, %Y", "%b %d, %Y", "%Y-%m-%d"):
+                try:
+                    return datetime.strptime(txt, fmt).strftime("%Y-%m-%d")
+                except Exception:
+                    continue
+            return txt
+
+        current_exp = ""
+        exps_seen: list[str] = []
+        raw_contracts: list[dict[str, Any]] = []
+
+        for row in rows:
+            eg = str(row.get("expirygroup") or "").strip()
+            if eg:
+                current_exp = parse_exp_label(eg)
+                if current_exp and current_exp not in exps_seen:
+                    exps_seen.append(current_exp)
+                continue
+            if len(exps_seen) > 4:
+                break
+            strike = parse_num(row.get("strike"))
+            if strike <= 0 or not current_exp:
+                continue
+
+            # Call side
+            c_vol = int(parse_num(row.get("c_Volume")))
+            c_oi = int(parse_num(row.get("c_Openinterest")))
+            c_last = parse_num(row.get("c_Last"))
+            c_bid = parse_num(row.get("c_Bid"))
+            c_ask = parse_num(row.get("c_Ask"))
+            raw_contracts.append(
+                {
+                    "side": "CALL",
+                    "expiration": current_exp,
+                    "strike": strike,
+                    "volume": c_vol,
+                    "open_interest": c_oi,
+                    "last": c_last,
+                    "bid": c_bid,
+                    "ask": c_ask,
+                    "iv": None,
+                }
+            )
+            # Put side
+            p_vol = int(parse_num(row.get("p_Volume")))
+            p_oi = int(parse_num(row.get("p_Openinterest")))
+            p_last = parse_num(row.get("p_Last"))
+            p_bid = parse_num(row.get("p_Bid"))
+            p_ask = parse_num(row.get("p_Ask"))
+            raw_contracts.append(
+                {
+                    "side": "PUT",
+                    "expiration": current_exp,
+                    "strike": strike,
+                    "volume": p_vol,
+                    "open_interest": p_oi,
+                    "last": p_last,
+                    "bid": p_bid,
+                    "ask": p_ask,
+                    "iv": None,
+                }
+            )
+
+        return exps_seen[:4], raw_contracts, last_trade_price
+
+    def _fetch_options_yfinance(self, sym: str) -> tuple[list[str], list[dict[str, Any]], float]:
+        """Fallback options chain via yfinance (includes IV%, works on residential IPs)."""
+        tk = yf.Ticker(sym)
+        spot = 0.0
+        try:
+            fi = tk.fast_info
+            spot = _safe_float(getattr(fi, "last_price", None) or (fi.get("lastPrice") if hasattr(fi, "get") else 0))
+        except Exception:
+            pass
+        try:
+            all_exps = list(tk.options or [])
+        except Exception:
+            all_exps = []
+        if not all_exps:
+            return [], [], spot
+
+        selected_exps = all_exps[:4]
+        raw_contracts: list[dict[str, Any]] = []
+        for exp in selected_exps:
+            try:
+                chain = tk.option_chain(exp)
+            except Exception:
+                continue
+            for side, df in (("CALL", chain.calls), ("PUT", chain.puts)):
+                if df is None or df.empty:
+                    continue
+                for _, row in df.iterrows():
+                    raw_contracts.append(
+                        {
+                            "side": side,
+                            "expiration": exp,
+                            "strike": _safe_float(row.get("strike")),
+                            "volume": _safe_int(row.get("volume")),
+                            "open_interest": _safe_int(row.get("openInterest")),
+                            "last": _safe_float(row.get("lastPrice")),
+                            "bid": _safe_float(row.get("bid")),
+                            "ask": _safe_float(row.get("ask")),
+                            "iv": _safe_float(row.get("impliedVolatility")) * 100.0,
+                        }
+                    )
+        return selected_exps, raw_contracts, spot
+
     def get_options_flow(self, symbol: str, spot_price: Optional[float] = None, force_refresh: bool = False) -> dict[str, Any]:
         sym = symbol.upper().strip()
         now = time.time()
@@ -285,24 +440,24 @@ class SecOptionsAnalyzer:
                 if cached and (now - cached[0]) < 300:  # 5 min cache
                     return cached[1]
 
-        tk = yf.Ticker(sym)
+        # Primary: NASDAQ official API (cloud-safe on Render!); Fallback: yfinance
+        selected_exps, raw_contracts, api_spot = self._fetch_options_nasdaq(sym)
+        data_source = "NASDAQ 官方期權鏈"
+        if not raw_contracts:
+            selected_exps, raw_contracts, api_spot = self._fetch_options_yfinance(sym)
+            data_source = "Yahoo Finance 期權鏈"
+
+        if (not spot_price or spot_price <= 0) and api_spot > 0:
+            spot_price = api_spot
         if not spot_price or spot_price <= 0:
             try:
-                fi = tk.fast_info
-                spot_price = _safe_float(getattr(fi, "last_price", None) or (fi.get("lastPrice") if hasattr(fi, "get") else 0))
-            except Exception:
-                spot_price = 0.0
-            if not spot_price:
-                hist = tk.history(period="5d")
+                hist = yf.Ticker(sym).history(period="5d")
                 if hist is not None and not hist.empty:
                     spot_price = _safe_float(hist["Close"].iloc[-1])
+            except Exception:
+                spot_price = 0.0
 
-        try:
-            all_exps = list(tk.options or [])
-        except Exception:
-            all_exps = []
-
-        if not all_exps:
+        if not raw_contracts:
             return {
                 "symbol": sym,
                 "available": False,
@@ -310,8 +465,6 @@ class SecOptionsAnalyzer:
                 "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             }
 
-        # Analyze nearest 4 active expirations (short & near-term institutional flow)
-        selected_exps = all_exps[:4]
         contracts: list[dict[str, Any]] = []
         call_vol_total = 0
         put_vol_total = 0
@@ -323,87 +476,79 @@ class SecOptionsAnalyzer:
         otm_put_prem = 0.0
         atm_ivs: list[float] = []
 
-        for exp in selected_exps:
-            try:
-                chain = tk.option_chain(exp)
-            except Exception:
+        for item in raw_contracts:
+            side = item["side"]
+            exp = item["expiration"]
+            strike = item["strike"]
+            vol = item["volume"]
+            oi = item["open_interest"]
+            last_p = item["last"]
+            bid = item["bid"]
+            ask = item["ask"]
+            iv = item["iv"]
+
+            ref_price = round((bid + ask) / 2.0, 2) if (bid > 0 and ask > 0) else round(last_p, 2)
+            est_prem = round(vol * ref_price * 100.0, 2) if (vol > 0 and ref_price > 0) else 0.0
+            vol_oi = round(vol / oi, 2) if oi > 0 else (round(float(vol), 2) if vol > 0 else 0.0)
+
+            dist_pct = ((strike - spot_price) / spot_price * 100.0) if (spot_price and spot_price > 0) else 0.0
+            if abs(dist_pct) <= 2.0:
+                moneyness = "ATM"
+                if iv is not None and 5.0 < iv < 300.0:
+                    atm_ivs.append(iv)
+            elif side == "CALL":
+                moneyness = "ITM" if (spot_price and strike < spot_price) else "OTM"
+            else:
+                moneyness = "ITM" if (spot_price and strike > spot_price) else "OTM"
+
+            if side == "CALL":
+                call_vol_total += vol
+                call_oi_total += oi
+                call_prem_total += est_prem
+            else:
+                put_vol_total += vol
+                put_oi_total += oi
+                put_prem_total += est_prem
+                if moneyness == "OTM" and dist_pct <= -2.0:
+                    otm_put_vol += vol
+                    otm_put_prem += est_prem
+
+            if vol <= 0:
                 continue
 
-            for side, df in (("CALL", chain.calls), ("PUT", chain.puts)):
-                if df is None or df.empty:
-                    continue
-                for _, row in df.iterrows():
-                    strike = _safe_float(row.get("strike"))
-                    vol = _safe_int(row.get("volume"))
-                    oi = _safe_int(row.get("openInterest"))
-                    last_p = _safe_float(row.get("lastPrice"))
-                    bid = _safe_float(row.get("bid"))
-                    ask = _safe_float(row.get("ask"))
-                    iv = _safe_float(row.get("impliedVolatility")) * 100.0
+            is_unusual = bool(vol >= 300 and oi > 0 and vol_oi >= 1.2) or bool(vol >= 1000 and oi == 0)
+            is_whale = bool(est_prem >= 500_000)
+            is_hedge = bool(side == "PUT" and moneyness == "OTM" and (est_prem >= 250_000 or vol >= 1000))
 
-                    ref_price = round((bid + ask) / 2.0, 2) if (bid > 0 and ask > 0) else round(last_p, 2)
-                    est_prem = round(vol * ref_price * 100.0, 2) if (vol > 0 and ref_price > 0) else 0.0
-                    vol_oi = round(vol / oi, 2) if oi > 0 else (round(float(vol), 2) if vol > 0 else 0.0)
+            flags = []
+            if is_whale:
+                flags.append("大單")
+            if is_unusual:
+                flags.append("異動")
+            if is_hedge:
+                flags.append("疑似對沖")
 
-                    # Moneyness classification
-                    dist_pct = ((strike - spot_price) / spot_price * 100.0) if spot_price > 0 else 0.0
-                    if abs(dist_pct) <= 2.0:
-                        moneyness = "ATM"
-                        if 5.0 < iv < 300.0:
-                            atm_ivs.append(iv)
-                    elif side == "CALL":
-                        moneyness = "ITM" if strike < spot_price else "OTM"
-                    else:
-                        moneyness = "ITM" if strike > spot_price else "OTM"
-
-                    if side == "CALL":
-                        call_vol_total += vol
-                        call_oi_total += oi
-                        call_prem_total += est_prem
-                    else:
-                        put_vol_total += vol
-                        put_oi_total += oi
-                        put_prem_total += est_prem
-                        if moneyness == "OTM" and dist_pct <= -2.0:
-                            otm_put_vol += vol
-                            otm_put_prem += est_prem
-
-                    if vol <= 0:
-                        continue
-
-                    is_unusual = bool(vol >= 300 and oi > 0 and vol_oi >= 1.2) or bool(vol >= 1000 and oi == 0)
-                    is_whale = bool(est_prem >= 500_000)
-                    is_hedge = bool(side == "PUT" and moneyness == "OTM" and (est_prem >= 250_000 or vol >= 1000))
-
-                    flags = []
-                    if is_whale:
-                        flags.append("大單")
-                    if is_unusual:
-                        flags.append("異動")
-                    if is_hedge:
-                        flags.append("疑似對沖")
-
-                    contracts.append(
-                        {
-                            "side": side,
-                            "expiration": exp,
-                            "strike": round(strike, 2),
-                            "moneyness": moneyness,
-                            "dist_pct": round(dist_pct, 1),
-                            "price": ref_price,
-                            "bid": round(bid, 2),
-                            "ask": round(ask, 2),
-                            "volume": vol,
-                            "open_interest": oi,
-                            "vol_oi": vol_oi,
-                            "iv_pct": round(iv, 1) if iv > 0 else None,
-                            "est_premium_usd": est_prem,
-                            "is_unusual": is_unusual,
-                            "is_whale": is_whale,
-                            "is_hedge": is_hedge,
-                            "flags": flags,
-                        }
-                    )
+            contracts.append(
+                {
+                    "side": side,
+                    "expiration": exp,
+                    "strike": round(strike, 2),
+                    "moneyness": moneyness,
+                    "dist_pct": round(dist_pct, 1),
+                    "price": ref_price,
+                    "bid": round(bid, 2),
+                    "ask": round(ask, 2),
+                    "volume": vol,
+                    "open_interest": oi,
+                    "vol_oi": vol_oi,
+                    "iv_pct": round(iv, 1) if (iv is not None and iv > 0) else None,
+                    "est_premium_usd": est_prem,
+                    "is_unusual": is_unusual,
+                    "is_whale": is_whale,
+                    "is_hedge": is_hedge,
+                    "flags": flags,
+                }
+            )
 
         total_vol = call_vol_total + put_vol_total
         pc_vol_ratio = round(put_vol_total / call_vol_total, 2) if call_vol_total > 0 else (9.99 if put_vol_total > 0 else 0.0)
