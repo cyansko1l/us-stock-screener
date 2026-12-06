@@ -538,6 +538,7 @@ class ScreenerManager:
         self._lock = threading.Lock()
         self._spy_cache: tuple[float, list[dict]] = (0.0, [])
         self._indices_cache: tuple[float, list[dict]] = (0.0, [])
+        self._directory_cache: tuple[float, list[dict]] = (0.0, [])
         self._hist_cache: dict[str, tuple[float, list[dict]]] = {}
         self._single_cache: dict[str, tuple[float, dict[str, Any]]] = {}
         self._rate_hits: dict[str, list[float]] = defaultdict(list)
@@ -1152,6 +1153,101 @@ class ScreenerManager:
         }
         self._single_cache[sym] = (time.time(), payload)
         return payload
+
+    def _get_ticker_directory(self) -> list[dict[str, Any]]:
+        """Cached directory of all ~7,000 NYSE/NASDAQ/AMEX stocks (no OTC) for instant autocomplete."""
+        now = time.time()
+        ts, cached = self._directory_cache
+        if cached and (now - ts) < 21600:  # 6 hours
+            return cached
+
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+            "Accept": "application/json, text/plain, */*",
+        }
+        items: list[dict[str, Any]] = []
+        try:
+            resp = requests.get(
+                "https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=10000&download=true",
+                headers=headers,
+                timeout=20,
+            )
+            resp.raise_for_status()
+            rows = resp.json().get("data", {}).get("rows", []) or []
+            for item in rows:
+                sym = str(item.get("symbol", "")).strip().upper()
+                if not sym or "/" in sym or "^" in sym or "." in sym or len(sym) > 5:
+                    continue
+                try:
+                    mcap = float(str(item.get("marketCap", "0")).replace(",", "").strip() or 0)
+                except ValueError:
+                    mcap = 0.0
+                try:
+                    price = float(str(item.get("lastsale", "0")).replace("$", "").replace(",", "").strip() or 0)
+                except ValueError:
+                    price = 0.0
+                name = str(item.get("name", sym)).replace(" Common Stock", "").strip()
+                items.append(
+                    {
+                        "symbol": sym,
+                        "name": name,
+                        "sector": str(item.get("sector", "")).strip(),
+                        "market_cap": mcap,
+                        "price": round(price, 2),
+                    }
+                )
+        except Exception:
+            pass
+
+        if items:
+            self._directory_cache = (now, items)
+            return items
+
+        # Fallback to currently scanned results if NASDAQ API temporarily unavailable
+        with self._lock:
+            return [
+                {
+                    "symbol": r["symbol"],
+                    "name": r.get("company_name", r["symbol"]),
+                    "sector": r.get("sector", ""),
+                    "market_cap": r.get("market_cap_b", 0) * 1e9,
+                    "price": r.get("price", 0),
+                }
+                for r in self._scan_state.get("results", [])
+            ]
+
+    def search_tickers(self, query: str, limit: int = 8) -> list[dict[str, Any]]:
+        """Autocomplete search across all US mainboard stocks by symbol prefix or company name."""
+        q = (query or "").strip().upper()
+        if not q:
+            return []
+        directory = self._get_ticker_directory()
+        exact = []
+        prefix = []
+        name_hit = []
+        for item in directory:
+            sym = item["symbol"]
+            nm = item["name"].upper()
+            if sym == q:
+                exact.append(item)
+            elif sym.startswith(q):
+                prefix.append(item)
+            elif len(q) >= 2 and q in nm:
+                name_hit.append(item)
+
+        prefix.sort(key=lambda x: x["market_cap"], reverse=True)
+        name_hit.sort(key=lambda x: x["market_cap"], reverse=True)
+        merged = (exact + prefix + name_hit)[:limit]
+        return [
+            {
+                "symbol": x["symbol"],
+                "name": x["name"],
+                "sector": x["sector"],
+                "price": x["price"],
+                "market_cap_b": round(x["market_cap"] / 1e9, 2),
+            }
+            for x in merged
+        ]
 
     def get_market_indices(self) -> list[dict[str, Any]]:
         """Fetch latest Dow Jones (^DJI), Nasdaq (^IXIC), S&P 500 (^GSPC) quotes with 60s cache."""

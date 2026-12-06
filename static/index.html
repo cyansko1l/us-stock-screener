@@ -119,12 +119,31 @@
       background: linear-gradient(90deg, rgba(59,130,246,0.10), rgba(16,185,129,0.06));
       border: 1px solid rgba(59,130,246,0.35);
     }
+    .lookup-input-wrap {
+      position: relative; flex: 1; min-width: 210px; max-width: 340px;
+    }
     .lookup-bar input {
-      flex: 1; min-width: 200px; max-width: 300px; background: var(--bg); color: #fff;
+      width: 100%; background: var(--bg); color: #fff;
       border: 1px solid var(--border); border-radius: 7px; padding: 8px 11px; font-size: 13px;
       font-weight: 600; text-transform: uppercase; outline: none;
     }
     .lookup-bar input:focus { border-color: var(--primary); }
+    .suggest-box {
+      display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0;
+      background: #101927; border: 1px solid #334866; border-radius: 8px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.6); z-index: 120; max-height: 300px; overflow-y: auto;
+    }
+    .suggest-box.show { display: block; }
+    .suggest-item {
+      padding: 8px 11px; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; border-bottom: 1px solid rgba(36, 50, 71, 0.55); transition: background 0.1s;
+    }
+    .suggest-item:last-child { border-bottom: none; }
+    .suggest-item:hover, .suggest-item.active { background: rgba(59, 130, 246, 0.22); }
+    .sg-left { min-width: 0; display: flex; flex-direction: column; }
+    .sg-sym { font-weight: 700; color: #fff; font-size: 13px; font-family: ui-monospace, monospace; }
+    .sg-name { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
+    .sg-right { text-align: right; white-space: nowrap; font-family: ui-monospace, monospace; font-size: 11.5px; color: #93c5fd; }
 
     .section-title {
       font-size: 11.5px; font-weight: 700; color: #93c5fd; text-transform: uppercase;
@@ -310,7 +329,10 @@
     <!-- ANY US STOCK INSTANT DIAGNOSIS BAR -->
     <div class="card lookup-bar">
       <div style="font-weight:700; color:#fff; font-size:13px;">🔍 任意美股即時體檢（全美主板上市股票皆可查詢，OTC 除外）：</div>
-      <input id="directTicker" type="text" placeholder="輸入任何美股代號..." onkeydown="if(event.key==='Enter') analyzeDirectTicker(false)" />
+      <div class="lookup-input-wrap">
+        <input id="directTicker" type="text" autocomplete="off" placeholder="輸入任何美股代號或公司名..." oninput="onTickerInput()" onkeydown="onTickerKeydown(event)" onfocus="if(this.value.trim()) onTickerInput()" />
+        <div id="suggestBox" class="suggest-box"></div>
+      </div>
       <button id="diagBtn" class="btn btn-primary" onclick="analyzeDirectTicker(false)">即時診斷是否適合交易</button>
       <button class="btn" onclick="analyzeDirectTicker(true)" title="忽略快取即時取得最新報價">重新整理此股</button>
       <span id="diagStatusTxt" style="font-size:12px; color:var(--muted);"></span>
@@ -842,7 +864,94 @@
       }
     }
 
+    let suggestTimer = null;
+    let suggestItems = [];
+    let suggestActiveIdx = -1;
+
+    function hideSuggestions() {
+      const box = document.getElementById('suggestBox');
+      if (box) box.classList.remove('show');
+      suggestActiveIdx = -1;
+    }
+
+    function selectSuggestion(sym) {
+      document.getElementById('directTicker').value = sym;
+      hideSuggestions();
+      analyzeDirectTicker(false);
+    }
+
+    function renderSuggestions() {
+      const box = document.getElementById('suggestBox');
+      if (!suggestItems.length) {
+        box.classList.remove('show');
+        return;
+      }
+      box.innerHTML = suggestItems.map((it, i) => `
+        <div class="suggest-item ${i === suggestActiveIdx ? 'active' : ''}" onmousedown="event.preventDefault(); selectSuggestion('${it.symbol}')">
+          <div class="sg-left">
+            <span class="sg-sym">${it.symbol}</span>
+            <span class="sg-name">${it.name}</span>
+          </div>
+          <div class="sg-right">
+            <div>${it.price > 0 ? '$' + Number(it.price).toFixed(2) : ''}</div>
+            <div style="font-size:10px; color:var(--muted);">${it.market_cap_b >= 1 ? '$' + it.market_cap_b.toFixed(1) + 'B' : ''}</div>
+          </div>
+        </div>
+      `).join('');
+      box.classList.add('show');
+    }
+
+    function onTickerInput() {
+      const q = document.getElementById('directTicker').value.trim();
+      if (suggestTimer) clearTimeout(suggestTimer);
+      if (!q) {
+        suggestItems = [];
+        hideSuggestions();
+        return;
+      }
+      suggestTimer = setTimeout(async () => {
+        try {
+          const r = await fetch(`/api/suggest?q=${encodeURIComponent(q)}`);
+          const data = await r.json();
+          suggestItems = data.suggestions || [];
+          suggestActiveIdx = -1;
+          renderSuggestions();
+        } catch (e) {
+          hideSuggestions();
+        }
+      }, 150);
+    }
+
+    function onTickerKeydown(e) {
+      const box = document.getElementById('suggestBox');
+      const isOpen = box && box.classList.contains('show') && suggestItems.length > 0;
+      if (e.key === 'ArrowDown' && isOpen) {
+        e.preventDefault();
+        suggestActiveIdx = (suggestActiveIdx + 1) % suggestItems.length;
+        renderSuggestions();
+      } else if (e.key === 'ArrowUp' && isOpen) {
+        e.preventDefault();
+        suggestActiveIdx = (suggestActiveIdx - 1 + suggestItems.length) % suggestItems.length;
+        renderSuggestions();
+      } else if (e.key === 'Escape') {
+        hideSuggestions();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (isOpen && suggestActiveIdx >= 0 && suggestItems[suggestActiveIdx]) {
+          selectSuggestion(suggestItems[suggestActiveIdx].symbol);
+        } else {
+          hideSuggestions();
+          analyzeDirectTicker(false);
+        }
+      }
+    }
+
+    document.addEventListener('click', e => {
+      if (!e.target.closest('.lookup-input-wrap')) hideSuggestions();
+    });
+
     async function analyzeDirectTicker(forceRefresh) {
+      hideSuggestions();
       const sym = document.getElementById('directTicker').value.trim().toUpperCase();
       if (!sym) {
         document.getElementById('diagStatusTxt').textContent = '請先輸入美股代號';

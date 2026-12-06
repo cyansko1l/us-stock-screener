@@ -170,6 +170,14 @@ class ScreenerHTTPHandler(BaseHTTPRequestHandler):
             )
             return
 
+        if path == "/api/suggest":
+            q = qs.get("q", [""])[0]
+            try:
+                self._send_json({"suggestions": MANAGER.search_tickers(q, limit=8)})
+            except Exception:
+                self._send_json({"suggestions": []})
+            return
+
         if path == "/api/indices":
             try:
                 self._send_json({"indices": MANAGER.get_market_indices()})
