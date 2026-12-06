@@ -7,8 +7,10 @@ services:
     envVars:
       - key: PUBLIC_MODE
         value: "1"
+      - key: AUTO_SCAN
+        value: "0"
       - key: SCAN_INTERVAL_MINUTES
-        value: "30"
+        value: "0"
       - key: DEFAULT_SCAN_SIZE
         value: "500"
       - key: ADSENSE_CLIENT_ID

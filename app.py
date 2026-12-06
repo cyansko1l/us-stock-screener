@@ -28,7 +28,8 @@ ADSENSE_SLOT_BOTTOM = os.environ.get("ADSENSE_SLOT_BOTTOM", "").strip()
 GOOGLE_SITE_VERIFICATION = os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip()
 SITE_URL = os.environ.get("SITE_URL", "").strip().rstrip("/")
 PUBLIC_MODE = os.environ.get("PUBLIC_MODE", "0").strip() in ("1", "true", "yes")
-SCAN_INTERVAL_MINUTES = int(os.environ.get("SCAN_INTERVAL_MINUTES", "30" if PUBLIC_MODE else "0"))
+AUTO_SCAN = os.environ.get("AUTO_SCAN", "0").strip() in ("1", "true", "yes")
+SCAN_INTERVAL_MINUTES = int(os.environ.get("SCAN_INTERVAL_MINUTES", "30" if AUTO_SCAN else "0"))
 DEFAULT_SCAN_SIZE = int(os.environ.get("DEFAULT_SCAN_SIZE", "500"))
 
 MANAGER = ScreenerManager()
@@ -316,7 +317,7 @@ def main() -> None:
     parser.add_argument("--no-browser", action="store_true", help="Do not auto-open browser")
     args = parser.parse_args()
 
-    if SCAN_INTERVAL_MINUTES > 0:
+    if AUTO_SCAN and SCAN_INTERVAL_MINUTES > 0:
         MANAGER.start_background_scheduler(
             interval_minutes=SCAN_INTERVAL_MINUTES,
             default_size=DEFAULT_SCAN_SIZE,
