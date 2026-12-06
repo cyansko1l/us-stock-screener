@@ -66,6 +66,28 @@
     .idx-up { color: #22c55e; }
     .idx-down { color: #ef4444; }
     .idx-flat { color: #94a3b8; }
+    .site-nav {
+      background: #0d1420; border-bottom: 1px solid var(--border); padding: 8px 20px;
+    }
+    .site-nav-inner {
+      max-width: 1500px; margin: 0 auto; display: flex; flex-wrap: wrap;
+      align-items: center; justify-content: center; gap: 6px 14px;
+    }
+    .site-nav a {
+      color: var(--muted); text-decoration: none; font-size: 12.5px; font-weight: 600;
+      padding: 4px 10px; border-radius: 6px; transition: all 0.15s;
+    }
+    .site-nav a:hover { color: #fff; background: var(--panel-2); }
+    .site-nav a.nav-active { color: #fff; background: rgba(59, 130, 246, 0.22); border: 1px solid rgba(59, 130, 246, 0.45); }
+    .guide-section {
+      margin-top: 22px; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 20px 22px;
+    }
+    .guide-section h2 { margin: 0 0 10px; font-size: 17px; color: #fff; }
+    .guide-section p { margin: 0 0 12px; font-size: 13.5px; color: #c5d3e6; line-height: 1.7; }
+    .guide-table { width: 100%; border-collapse: collapse; margin: 12px 0 16px; font-size: 12.5px; }
+    .guide-table th, .guide-table td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; white-space: normal; }
+    .guide-table th { background: var(--panel-2); color: #fff; }
     header {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
       gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border); margin-bottom: 14px;
@@ -248,6 +270,20 @@
       <span style="color:var(--muted); font-size:12px;">正在載入美股三大指數...</span>
     </div>
   </div>
+
+  <!-- SITE NAVIGATION BAR -->
+  <nav class="site-nav" aria-label="主導覽列">
+    <div class="site-nav-inner">
+      <a href="/" class="nav-active">美股即時篩選器</a>
+      <a href="/guide/vcp">VCP 型態指南</a>
+      <a href="/guide/stage-analysis">Stage 1–4 階段分析</a>
+      <a href="/guide/ema-rs">EMA 與 RS 指標詳解</a>
+      <a href="/faq">常見問題 FAQ</a>
+      <a href="/about">關於與聯絡</a>
+      <a href="/disclaimer">免責聲明</a>
+      <a href="/privacy">私隱政策</a>
+    </div>
+  </nav>
 
   <div class="container">
     <header>
@@ -614,31 +650,57 @@
     <!-- BOTTOM GOOGLE ADSENSE SLOT -->
     <div id="adSlotBottom" class="ad-slot"></div>
 
-    <!-- EDUCATIONAL METHODOLOGY SECTION (Helpful for users & Google AdSense content quality) -->
-    <div class="edu-grid">
-      <div class="edu-card">
-        <h3>📐 什麼是 VCP（波動收縮型態）？</h3>
-        <p>由兩屆全美投資冠軍 Mark Minervini 提出。處於上升趨勢（Stage 2）的強勢股在回調整理期間，波幅會逐段收窄（例如 25% → 12% → 6%），配合樞紐點前成交量明顯萎縮（Dry-up），代表市場浮動籌碼逐步被吸收，一旦放量突破樞紐點便具較佳風險回報比。</p>
-      </div>
-      <div class="edu-card">
-        <h3>🔄 Stage 1–4 四階段週期理論</h3>
-        <p>結合 Stan Weinstein 週線階段分析與 Minervini 趨勢模板：<b>Stage 1</b>（底部築底吸籌）、<b>Stage 2</b>（上升期，唯一適合做多階段）、<b>Stage 3</b>（高位派發築頂）、<b>Stage 4</b>（空頭下跌期，避開抄底）。</p>
-      </div>
-      <div class="edu-card">
-        <h3>📈 EMA 多頭排列與 RS 強弱指數</h3>
-        <p><b>9 > 21 > 50 > 200 > 240 EMA</b> 代表短、中、長期均線呈多頭發散；<b>RS 強弱指數</b>按 3/6/9/12 個月加權計算個股相對 S&P 500（SPY）的超額表現，RS ≥ 90 代表處於全市場前 10% 領漲梯隊。</p>
-      </div>
-    </div>
+    <!-- EDUCATIONAL METHODOLOGY SECTION (Rich Publisher Content for Users & AdSense) -->
+    <section class="guide-section">
+      <h2>美股 VCP 與 Stage 1–4 量化選股完整說明</h2>
+      <p>
+        <strong>USStockScan 美股即時篩選器</strong>專為關注趨勢交易與型態突破的美股研究者設計，系統自動掃描美國主要交易所（NYSE、NASDAQ、AMEX，已排除流動性偏低的 OTC 場外粉單股），並將 <strong>Mark Minervini 的波動收縮型態（VCP）</strong>、<strong>Stan Weinstein 四階段週期理論（Stage 1–4）</strong>、<strong>9 / 21 / 50 / 200 / 240 EMA 多頭排列</strong> 與 <strong>加權相對強弱指數（RS）</strong> 整合為客觀透明的量化條件。
+      </p>
+      <p>
+        透過頂部的「任意美股即時體檢」功能，您可以輸入任何美國主板上市股票代號，系統會於數秒內完成 2 年日線數據運算，自動檢查該股票是否處於上升趨勢、均線是否多頭發散、波幅是否逐步收斂、以及止損距離是否在合理風險範圍內，並附上互動 K 線圖協助您作視覺覆核。
+      </p>
 
-    <!-- FOOTER WITH DISCLAIMER & PRIVACY POLICY -->
+      <table class="guide-table">
+        <thead>
+          <tr><th>階段分類</th><th>核心均線特徵（30 週 / 150 日線與 200 日線）</th><th>趨勢交易策略原則</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Stage 1（築底吸籌期）</strong></td><td>經歷下跌後長期均線由下行轉趨走平，股價於底部箱體橫盤消化籌碼。</td><td>加入觀察名單，等待長期均線轉升與放量突破。</td></tr>
+          <tr><td><strong>Stage 2（上升期）</strong></td><td>股價穩居上升中的 50 / 150 / 200 日線上方，均線呈多頭階梯排列。</td><td>唯一適合順勢做多與尋找 VCP 樞紐點突破的階段。</td></tr>
+          <tr><td><strong>Stage 3（築頂派發期）</strong></td><td>經歷大幅升浪後 150 日線趨平、波幅擴大或跌破 50 日線，籌碼高位換手。</td><td>停止開立新多倉，已有部位嚴守移動止盈保護利潤。</td></tr>
+          <tr><td><strong>Stage 4（下跌期 / 熊市反彈）</strong></td><td>股價受壓於下行中的 150 / 200 日線下方；即使短線急彈，長期均線仍陡峭向下。</td><td>嚴禁盲目抄底，避開下跌趨勢以保護資金。</td></tr>
+        </tbody>
+      </table>
+
+      <div class="edu-grid">
+        <div class="edu-card">
+          <h3>📐 什麼是 VCP（波動收縮型態）？</h3>
+          <p>強勢股在 Stage 2 上升趨勢中回調整理時，波幅從左至右逐段收窄（如 25% → 12% → 6%），配合樞紐點前成交量明顯乾涸（Dry-up），代表上方賣壓耗盡，放量突破樞紐點時具清晰低風險止損位。<a href="/guide/vcp" style="color:#60a5fa; display:inline-block; margin-top:6px;">閱讀完整 VCP 指南 →</a></p>
+        </div>
+        <div class="edu-card">
+          <h3>🔄 Stage 1–4 階段與熊市反彈識別</h3>
+          <p>結合 Stan Weinstein 週線階段理論與 Minervini 7 點趨勢模板，自動區分健康 Stage 2 主升股、Stage 1 築底股與高風險 Stage 4 熊市反彈陷阱，協助避開錯誤抄底。<a href="/guide/stage-analysis" style="color:#60a5fa; display:inline-block; margin-top:6px;">閱讀階段分析教學 →</a></p>
+        </div>
+        <div class="edu-card">
+          <h3>📈 9/21/50/200/240 EMA 與 RS 強弱指數</h3>
+          <p>五條 EMA 多頭排列反映短中長期籌碼全面獲利；RS 強弱指數依 3/6/9/12 個月加權對比 S&amp;P 500（SPY），RS ≥ 90 代表處於全市場前 10% 領漲梯隊。<a href="/guide/ema-rs" style="color:#60a5fa; display:inline-block; margin-top:6px;">閱讀 EMA 與 RS 詳解 →</a></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- FOOTER WITH REAL CRAWLABLE LEGAL & GUIDE LINKS -->
     <footer class="site-footer">
       <div class="footer-links">
-        <a onclick="openModal('disclaimer')">免責聲明（Disclaimer）</a>
-        <a onclick="openModal('privacy')">私隱政策（Privacy Policy / AdSense）</a>
-        <a onclick="openModal('about')">關於本工具與數據說明</a>
+        <a href="/guide/vcp">VCP 型態指南</a>
+        <a href="/guide/stage-analysis">Stage 1–4 階段分析</a>
+        <a href="/guide/ema-rs">EMA 與 RS 指標</a>
+        <a href="/faq">常見問題 FAQ</a>
+        <a href="/about">關於與聯絡</a>
+        <a href="/disclaimer">免責聲明（Disclaimer）</a>
+        <a href="/privacy">私隱政策（Privacy Policy）</a>
       </div>
       <div>
-        © 2026 美股即時篩選器 · 純技術指標量化工具，非投資建議（Not Financial Advice）。股票市場涉及重大風險，過去表現不代表將來回報，投資前請自行核實數據並諮詢持牌專業顧問。
+        © 2026 USStockScan 美股即時篩選器 · 純技術指標量化工具，非投資建議（Not Financial Advice）。股票市場涉及重大風險，過去表現不代表將來回報，投資前請自行核實數據並諮詢持牌專業顧問。
       </div>
     </footer>
   </div>

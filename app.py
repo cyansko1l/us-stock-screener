@@ -15,6 +15,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+from pages import PAGES, render_page
 from screener_engine import SECTORS, ScreenerManager
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -96,14 +97,29 @@ class ScreenerHTTPHandler(BaseHTTPRequestHandler):
 
         if path == "/sitemap.xml":
             base = self._base_url()
+            urls = [f"  <url><loc>{base}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>"]
+            for p in PAGES.keys():
+                prio = "0.8" if p.startswith("/guide/") or p == "/faq" else "0.5"
+                urls.append(f"  <url><loc>{base}{p}</loc><changefreq>weekly</changefreq><priority>{prio}</priority></url>")
             xml = (
                 '<?xml version="1.0" encoding="UTF-8"?>\n'
                 '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-                f"  <url><loc>{base}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>\n"
-                "</urlset>\n"
+                + "\n".join(urls)
+                + "\n</urlset>\n"
             )
             self._send_text(xml, "application/xml; charset=utf-8")
             return
+
+        if path in PAGES:
+            html = render_page(
+                path,
+                adsense_client_id=ADSENSE_CLIENT_ID,
+                google_verification=GOOGLE_SITE_VERIFICATION,
+                site_url=self._base_url(),
+            )
+            if html:
+                self._send_text(html, "text/html; charset=utf-8")
+                return
 
         if path == "/ads.txt":
             if ADSENSE_CLIENT_ID:
