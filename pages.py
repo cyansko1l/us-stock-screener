@@ -8,12 +8,12 @@ high-value publisher content across clean crawlable URLs.
 from typing import Optional
 
 NAV_LINKS = [
-    ("/", "美股篩選器"),
-    ("/guide/vcp", "VCP 型態指南"),
-    ("/guide/stage-analysis", "Stage 1–4 階段分析"),
-    ("/guide/ema-rs", "EMA 與 RS 指標"),
-    ("/guide/insider-options", "SEC 高管與期權異動"),
-    ("/faq", "常見問題 FAQ"),
+    ("/", "即時篩選器"),
+    ("/guide/vcp", "VCP 指南"),
+    ("/guide/stage-analysis", "Stage 階段"),
+    ("/guide/ema-rs", "EMA 與 RS"),
+    ("/guide/insider-options", "高管與期權"),
+    ("/faq", "常見問題"),
     ("/about", "關於與聯絡"),
 ]
 
@@ -39,16 +39,16 @@ def _render_layout(
     extra_head_str = "\n".join(extra_head)
 
     nav_html = "".join(
-        f'<a href="{href}" class="nav-link{" active" if href == canonical_path else ""}">{label}</a>'
+        f'<a href="{href}" class="nav-link{" nav-active" if href == canonical_path else ""}">{label}</a>'
         for href, label in NAV_LINKS
     )
 
     return f"""<!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{title} · 美股即時篩選器 USStockScan</title>
+  <title>{title} · USStockScan 美股即時篩選器</title>
   <meta name="description" content="{description}" />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="{canonical}" />
@@ -56,41 +56,87 @@ def _render_layout(
   <meta property="og:title" content="{title} · USStockScan" />
   <meta property="og:description" content="{description}" />
   <meta property="og:url" content="{canonical}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    (function() {{
+      try {{
+        var saved = localStorage.getItem('uss_theme');
+        if (saved === 'dark' || saved === 'light') {{
+          document.documentElement.setAttribute('data-theme', saved);
+        }}
+      }} catch (e) {{}}
+    }})();
+  </script>
 {extra_head_str}
   <style>
-    :root {{
+    :root,
+    [data-theme="light"] {{
+      color-scheme: light;
+      --bg: #f5f6f8;
+      --surface: #ffffff;
+      --surface-2: #f0f2f5;
+      --border: #e1e5eb;
+      --border-strong: #c8cfd9;
+      --ink: #111418;
+      --ink-2: #3c4553;
+      --muted: #667080;
+      --accent: #0f4c81;
+      --accent-hover: #0b3a63;
+      --accent-soft: #edf4fa;
+      --accent-border: #b8d3eb;
+      --warn: #a65207;
+      --warn-bg: #fef7ea;
+      --warn-border: #efd39d;
+      --table-head: #f8f9fb;
+      --shadow-sm: 0 1px 2px rgba(17, 20, 24, 0.04);
+    }}
+    [data-theme="dark"] {{
       color-scheme: dark;
-      --bg: #0b111a;
-      --panel: #121a26;
-      --panel-2: #172233;
-      --border: #243247;
-      --text: #e6edf7;
-      --muted: #9cb0c9;
-      --primary: #3b82f6;
-      --green: #10b981;
-      --amber: #f59e0b;
-      --red: #ef4444;
+      --bg: #0e1013;
+      --surface: #15181d;
+      --surface-2: #1c2027;
+      --border: #262b34;
+      --border-strong: #38404d;
+      --ink: #eef0f3;
+      --ink-2: #cbd3df;
+      --muted: #949fae;
+      --accent: #4d94db;
+      --accent-hover: #3b82c9;
+      --accent-soft: rgba(77, 148, 219, 0.14);
+      --accent-border: rgba(77, 148, 219, 0.38);
+      --warn: #f59e0b;
+      --warn-bg: rgba(245, 158, 11, 0.12);
+      --warn-border: rgba(245, 158, 11, 0.30);
+      --table-head: #191d24;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
     }}
     * {{ box-sizing: border-box; }}
+    .theme-switching, .theme-switching * {{ transition: none !important; }}
     body {{
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "Microsoft JhengHei", sans-serif;
+      font-family: "Inter", "Noto Sans TC", -apple-system, BlinkMacSystemFont, "PingFang HK", "Microsoft JhengHei", sans-serif;
       background: var(--bg);
-      color: var(--text);
+      color: var(--ink);
       font-size: 15px;
-      line-height: 1.75;
+      line-height: 1.8;
+      -webkit-font-smoothing: antialiased;
     }}
-    .top-nav {{
-      background: #070b12;
-      border-bottom: 1px solid var(--border);
-      padding: 12px 20px;
+    a {{ color: var(--accent); text-decoration: none; }}
+    a:hover {{ text-decoration: underline; }}
+    .site-header {{
       position: sticky;
       top: 0;
       z-index: 50;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
     }}
     .nav-inner {{
       max-width: 1120px;
       margin: 0 auto;
+      padding: 0 20px;
+      min-height: 52px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -98,83 +144,135 @@ def _render_layout(
       gap: 12px;
     }}
     .brand {{
-      font-weight: 800;
-      font-size: 16px;
-      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
       text-decoration: none;
-      letter-spacing: 0.3px;
+      color: var(--ink);
     }}
-    .brand span {{ color: #60a5fa; font-weight: 600; font-size: 12px; margin-left: 6px; }}
-    .nav-links {{ display: flex; flex-wrap: wrap; gap: 6px; }}
+    .brand:hover {{ text-decoration: none; }}
+    .brand-mark {{
+      width: 24px;
+      height: 24px;
+      border-radius: 4px;
+      background: var(--ink);
+      color: var(--surface);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 700;
+      font-size: 12px;
+    }}
+    .brand-name {{ font-weight: 700; font-size: 15px; letter-spacing: -0.02em; }}
+    .nav-links {{ display: flex; flex-wrap: wrap; gap: 2px; }}
     .nav-link {{
-      color: var(--muted);
+      color: var(--ink-2);
       text-decoration: none;
-      padding: 6px 11px;
-      border-radius: 7px;
+      padding: 6px 10px;
+      border-radius: 4px;
       font-size: 13px;
-      font-weight: 600;
-      transition: all 0.15s;
+      font-weight: 500;
+      transition: color 0.14s ease, background-color 0.14s ease;
     }}
-    .nav-link:hover {{ color: #fff; background: var(--panel-2); }}
-    .nav-link.active {{ color: #fff; background: var(--primary); }}
+    .nav-link:hover {{ color: var(--ink); background: var(--surface-2); text-decoration: none; }}
+    .nav-link.nav-active {{ color: var(--accent); font-weight: 600; background: var(--accent-soft); }}
+    .theme-btn {{
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--surface); border: 1px solid var(--border-strong); color: var(--ink-2);
+      padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 500;
+      font-family: inherit;
+    }}
+    .theme-btn:hover {{ border-color: var(--ink); color: var(--ink); background: var(--surface-2); }}
     .wrap {{
-      max-width: 960px;
+      max-width: 880px;
       margin: 0 auto;
       padding: 28px 20px 56px;
     }}
     .article-card {{
-      background: var(--panel);
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 28px 30px;
+      border-radius: 6px;
+      padding: 32px 36px;
+      box-shadow: var(--shadow-sm);
     }}
-    h1 {{ margin: 0 0 10px; font-size: 26px; line-height: 1.35; color: #fff; }}
-    .lead {{ color: var(--muted); font-size: 15px; margin: 0 0 22px; }}
+    @media (max-width: 640px) {{
+      .article-card {{ padding: 22px 18px; }}
+    }}
+    h1 {{
+      margin: 0 0 10px;
+      font-size: 26px;
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      text-wrap: balance;
+    }}
+    .lead {{
+      color: var(--muted);
+      font-size: 15px;
+      margin: 0 0 24px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }}
     h2 {{
       margin: 28px 0 12px;
-      font-size: 19px;
-      color: #93c5fd;
+      font-size: 18px;
+      color: var(--ink);
       padding-bottom: 6px;
       border-bottom: 1px solid var(--border);
     }}
-    h3 {{ margin: 20px 0 8px; font-size: 16px; color: #fff; }}
-    p {{ margin: 0 0 14px; color: #d5e0ee; }}
-    ul, ol {{ margin: 0 0 16px; padding-left: 22px; color: #d5e0ee; }}
+    h3 {{ margin: 22px 0 8px; font-size: 15.5px; color: var(--ink); }}
+    p {{ margin: 0 0 14px; color: var(--ink-2); max-width: 72ch; }}
+    ul, ol {{ margin: 0 0 16px; padding-left: 22px; color: var(--ink-2); max-width: 72ch; }}
     li {{ margin-bottom: 8px; }}
+    code {{
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 13px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: var(--ink);
+    }}
     table {{
       width: 100%;
       border-collapse: collapse;
       margin: 16px 0 20px;
-      font-size: 14px;
+      font-size: 13.5px;
+      border: 1px solid var(--border);
     }}
     th, td {{
-      border: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
       padding: 10px 12px;
       text-align: left;
+      vertical-align: top;
     }}
-    th {{ background: var(--panel-2); color: #fff; }}
+    th {{ background: var(--table-head); color: var(--ink); font-weight: 600; font-size: 12.5px; }}
+    td {{ color: var(--ink-2); }}
     .callout {{
-      background: rgba(59, 130, 246, 0.08);
-      border-left: 4px solid var(--primary);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      border-left: 3px solid var(--accent);
       padding: 14px 16px;
-      border-radius: 0 8px 8px 0;
+      border-radius: 4px;
       margin: 18px 0;
-      color: #dbeafe;
+      color: var(--ink);
     }}
     .callout-warn {{
-      background: rgba(245, 158, 11, 0.08);
-      border-left: 4px solid var(--amber);
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      border-left: 3px solid var(--warn);
       padding: 14px 16px;
-      border-radius: 0 8px 8px 0;
+      border-radius: 4px;
       margin: 18px 0;
-      color: #fde68a;
+      color: var(--ink);
     }}
     .cta-box {{
       margin-top: 28px;
       padding: 18px 20px;
-      background: linear-gradient(90deg, rgba(59,130,246,0.14), rgba(16,185,129,0.10));
-      border: 1px solid rgba(59,130,246,0.4);
-      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -182,36 +280,40 @@ def _render_layout(
       gap: 12px;
     }}
     .btn-primary {{
-      background: var(--primary);
-      color: #fff;
+      background: var(--accent);
+      color: #ffffff;
       text-decoration: none;
-      padding: 9px 16px;
-      border-radius: 8px;
-      font-weight: 700;
-      font-size: 14px;
+      padding: 8px 15px;
+      border-radius: 5px;
+      font-weight: 600;
+      font-size: 13.5px;
       display: inline-block;
     }}
-    .btn-primary:hover {{ background: #2563eb; }}
+    .btn-primary:hover {{ background: var(--accent-hover); color: #ffffff; text-decoration: none; }}
     footer {{
-      max-width: 960px;
-      margin: 26px auto 0;
+      max-width: 880px;
+      margin: 18px auto 0;
       padding: 18px 20px 36px;
       border-top: 1px solid var(--border);
       color: var(--muted);
-      font-size: 13px;
+      font-size: 12.5px;
     }}
-    .f-links {{ display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 10px; }}
-    .f-links a {{ color: #93c5fd; text-decoration: none; }}
-    .f-links a:hover {{ text-decoration: underline; }}
+    .f-links {{ display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 10px; }}
+    .f-links a {{ color: var(--ink-2); text-decoration: none; font-weight: 500; }}
+    .f-links a:hover {{ color: var(--accent); text-decoration: underline; }}
   </style>
 </head>
 <body>
-  <nav class="top-nav">
+  <header class="site-header">
     <div class="nav-inner">
-      <a class="brand" href="/">USStockScan <span>美股即時篩選器</span></a>
-      <div class="nav-links">{nav_html}</div>
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">US</span>
+        <span class="brand-name">USStockScan</span>
+      </a>
+      <nav class="nav-links" aria-label="主導覽列">{nav_html}</nav>
+      <button id="themeToggleBtn" class="theme-btn" type="button" onclick="toggleTheme()" aria-label="切換深淺色主題">深色模式</button>
     </div>
-  </nav>
+  </header>
   <main class="wrap">
     <article class="article-card">
       {body_html}
@@ -219,17 +321,36 @@ def _render_layout(
   </main>
   <footer>
     <div class="f-links">
-      <a href="/">美股篩選器首頁</a>
-      <a href="/guide/vcp">VCP 型態指南</a>
-      <a href="/guide/stage-analysis">Stage 1–4 階段分析</a>
-      <a href="/guide/ema-rs">EMA 與 RS 指標</a>
+      <a href="/">即時篩選器</a>
+      <a href="/guide/vcp">VCP 指南</a>
+      <a href="/guide/stage-analysis">Stage 階段</a>
+      <a href="/guide/ema-rs">EMA 與 RS</a>
+      <a href="/guide/insider-options">高管與期權</a>
       <a href="/faq">常見問題 FAQ</a>
       <a href="/about">關於與聯絡</a>
       <a href="/disclaimer">免責聲明</a>
       <a href="/privacy">私隱政策</a>
     </div>
-    <div>© 2026 USStockScan 美股即時篩選器 · 純技術指標量化研究與教育工具，非投資建議（Not Financial Advice）。</div>
+    <div>© 2026 USStockScan 美股即時篩選器。純技術指標量化研究與教育工具，非投資建議（Not Financial Advice）。</div>
   </footer>
+  <script>
+    function syncThemeBtn() {{
+      var t = document.documentElement.getAttribute('data-theme') || 'light';
+      var b = document.getElementById('themeToggleBtn');
+      if (b) b.textContent = t === 'dark' ? '淺色模式' : '深色模式';
+    }}
+    function toggleTheme() {{
+      var cur = document.documentElement.getAttribute('data-theme') || 'light';
+      var next = cur === 'dark' ? 'light' : 'dark';
+      document.documentElement.classList.add('theme-switching');
+      document.documentElement.setAttribute('data-theme', next);
+      try {{ localStorage.setItem('uss_theme', next); }} catch (e) {{}}
+      syncThemeBtn();
+      void document.documentElement.offsetHeight;
+      requestAnimationFrame(function() {{ document.documentElement.classList.remove('theme-switching'); }});
+    }}
+    syncThemeBtn();
+  </script>
 </body>
 </html>"""
 
@@ -280,7 +401,7 @@ PAGES: dict[str, dict[str, str]] = {
 
 <div class="cta-box">
   <div><strong>立即實戰篩選：</strong>使用免費工具即時掃描全美主板 VCP、Focus List 與樞紐點距離。</div>
-  <a class="btn-primary" href="/">前往美股即時篩選器 →</a>
+  <a class="btn-primary" href="/">前往美股即時篩選器</a>
 </div>
 """,
     },
@@ -325,7 +446,7 @@ PAGES: dict[str, dict[str, str]] = {
 
 <div class="cta-box">
   <div><strong>一秒檢測任何美股處於 Stage 幾：</strong>輸入任意美股代號即可取得四階段自動診斷報告。</div>
-  <a class="btn-primary" href="/">立即使用單股體檢工具 →</a>
+  <a class="btn-primary" href="/">立即使用單股體檢工具</a>
 </div>
 """,
     },
@@ -362,7 +483,7 @@ PAGES: dict[str, dict[str, str]] = {
 
 <div class="cta-box">
   <div><strong>自由組合篩選：</strong>支援獨立勾選每組 EMA 條件與 RS ≥ 90，並可隨時設為「不限」跳過。</div>
-  <a class="btn-primary" href="/">前往篩選器體驗 →</a>
+  <a class="btn-primary" href="/">前往篩選器體驗</a>
 </div>
 """,
     },
@@ -387,9 +508,9 @@ PAGES: dict[str, dict[str, str]] = {
     <tr><th>觀察指標</th><th>量化特徵</th><th>市場解讀</th></tr>
   </thead>
   <tbody>
-    <tr><td><strong>🐋 大單合約（Whale Flow）</strong></td><td>單一合約估算成交權利金 ≥ $500,000 美元</td><td>反映機構或大戶資金集中押注特定到期日與行使價。</td></tr>
-    <tr><td><strong>🔥 成交異動（Vol &gt; OI）</strong></td><td>當日成交量超過現有未平倉量（Vol/OI ≥ 1.2x 且成交 ≥ 300 張）</td><td>代表極高機率為<strong>當日全新開倉</strong>的異常資金部位，而非舊倉平倉。</td></tr>
-    <tr><td><strong>🛡 疑似機構對沖（Hedging）</strong></td><td>價外（OTM）Put 出現大額權利金或高 P/C 比（≥ 1.15）</td><td>當強勢股處於 Stage 2 上升趨勢但價外 Put 放量，常見於機構為現貨多倉購買「保險」防範短線回調或財報波動。</td></tr>
+    <tr><td><strong>大單合約（Whale Flow）</strong></td><td>單一合約估算成交權利金 ≥ $500,000 美元</td><td>反映機構或大戶資金集中押注特定到期日與行使價。</td></tr>
+    <tr><td><strong>成交異動（Vol &gt; OI）</strong></td><td>當日成交量超過現有未平倉量（Vol/OI ≥ 1.2x 且成交 ≥ 300 張）</td><td>代表極高機率為<strong>當日全新開倉</strong>的異常資金部位，而非舊倉平倉。</td></tr>
+    <tr><td><strong>疑似機構對沖（Hedging）</strong></td><td>價外（OTM）Put 出現大額權利金或高 P/C 比（≥ 1.15）</td><td>當強勢股處於 Stage 2 上升趨勢但價外 Put 放量，常見於機構為現貨多倉購買「保險」防範短線回調或財報波動。</td></tr>
   </tbody>
 </table>
 
@@ -399,7 +520,7 @@ PAGES: dict[str, dict[str, str]] = {
 
 <div class="cta-box">
   <div><strong>立即查詢任何美股的高管買賣與期權大單：</strong>輸入代號一秒切換「技術體檢 / SEC 高管 / 期權異動」三大視角。</div>
-  <a class="btn-primary" href="/">前往美股即時篩選器 →</a>
+  <a class="btn-primary" href="/">前往美股即時篩選器</a>
 </div>
 """,
     },
@@ -446,7 +567,7 @@ PAGES: dict[str, dict[str, str]] = {
 <h2>聯絡與建議回饋</h2>
 <p>如您在使用過程中發現數據異常、系統錯誤，或希望建議新增其他技術指標（例如 RSI、MACD、成交量異動等），歡迎透過以下方式聯絡網站維護團隊：</p>
 <ul>
-  <li>電子郵件：<a href="mailto:contact@usstockscan.com" style="color:#60a5fa">contact@usstockscan.com</a></li>
+  <li>電子郵件：<a href="mailto:contact@usstockscan.com">contact@usstockscan.com</a></li>
   <li>專案意見回饋：請於來信註明股票代號或截圖，以便我們快速跟進修正。</li>
 </ul>
 """,
@@ -483,15 +604,15 @@ PAGES: dict[str, dict[str, str]] = {
 <p>本網站使用 Google AdSense 及其他第三方廣告合作夥伴放送廣告以維持伺服器營運。Google 等第三方供應商可能會使用 Cookie 或類似技術，根據閣下過往造訪本網站或其他網際網路網站的紀錄，向閣下放送相關廣告。</p>
 <ul>
   <li>Google 使用廣告 Cookie 後，Google 及其合作夥伴便能根據閣下造訪本網站與其他網站的紀錄放送個人化廣告。</li>
-  <li>閣下可隨時前往 <a href="https://www.google.com/settings/ads" target="_blank" rel="noopener" style="color:#60a5fa">Google 廣告設定（Ads Settings）</a> 選擇停用個人化廣告。</li>
-  <li>閣下亦可前往 <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener" style="color:#60a5fa">aboutads.info</a> 管理第三方供應商的個人化廣告 Cookie。</li>
+  <li>閣下可隨時前往 <a href="https://www.google.com/settings/ads" target="_blank" rel="noopener">Google 廣告設定（Ads Settings）</a> 選擇停用個人化廣告。</li>
+  <li>閣下亦可前往 <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener">aboutads.info</a> 管理第三方供應商的個人化廣告 Cookie。</li>
 </ul>
 
 <h2>3. 外部網站連結</h2>
 <p>本網站提供前往 Finviz 等第三方圖表或資訊網站的外部連結。該等外部網站並非由本網站營運，其私隱政策與內容均不受本網站控制，建議閣下瀏覽前查閱對方之私隱條款。</p>
 
 <h2>4. 政策更新與聯絡</h2>
-<p>我們可能會因應法規或服務調整不定期更新本私隱政策，更新版本將直接發佈於本頁面。如有疑問，請聯絡 <a href="mailto:contact@usstockscan.com" style="color:#60a5fa">contact@usstockscan.com</a>。</p>
+<p>我們可能會因應法規或服務調整不定期更新本私隱政策，更新版本將直接發佈於本頁面。如有疑問，請聯絡 <a href="mailto:contact@usstockscan.com">contact@usstockscan.com</a>。</p>
 """,
     },
 }
