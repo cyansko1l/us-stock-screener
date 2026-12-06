@@ -203,6 +203,31 @@
     .ema-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; font-size: 11.5px; }
     .ema-pill { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; font-family: ui-monospace, monospace; }
 
+    .diag-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 10px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .diag-tab {
+      background: var(--bg); border: 1px solid var(--border); color: var(--muted);
+      padding: 6px 13px; border-radius: 7px; cursor: pointer; font-size: 12.5px; font-weight: 700;
+      transition: all 0.15s;
+    }
+    .diag-tab:hover { color: #fff; border-color: var(--primary); }
+    .diag-tab.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .diag-pane { display: none; }
+    .diag-pane.active { display: block; }
+    .mini-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px; margin: 10px 0; }
+    .mini-kpi { background: rgba(11,17,26,0.85); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+    .mini-kpi .mk-l { font-size: 11px; color: var(--muted); }
+    .mini-kpi .mk-v { font-size: 15px; font-weight: 700; font-family: ui-monospace, monospace; margin-top: 2px; }
+    .signal-box {
+      padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: rgba(11,17,26,0.8); margin-bottom: 10px; font-size: 12.5px;
+    }
+    .signal-box.sig-bull { border-color: rgba(16,185,129,0.5); background: rgba(16,185,129,0.08); }
+    .signal-box.sig-bear { border-color: rgba(239,68,68,0.5); background: rgba(239,68,68,0.08); }
+    .signal-box.sig-warn { border-color: rgba(245,158,11,0.5); background: rgba(245,158,11,0.08); }
+    .sub-table-wrap { max-height: 310px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: rgba(11,17,26,0.7); }
+    .sub-table-wrap table { font-size: 11.5px; }
+    .sub-table-wrap th { background: #121c2b; }
+
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 10px; margin-bottom: 14px; }
     .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; }
     .kpi .k-label { font-size: 11px; color: var(--muted); }
@@ -297,6 +322,7 @@
       <a href="/guide/vcp">VCP 型態指南</a>
       <a href="/guide/stage-analysis">Stage 1–4 階段分析</a>
       <a href="/guide/ema-rs">EMA 與 RS 指標詳解</a>
+      <a href="/guide/insider-options">SEC 高管與期權異動</a>
       <a href="/faq">常見問題 FAQ</a>
       <a href="/about">關於與聯絡</a>
       <a href="/disclaimer">免責聲明</a>
@@ -351,15 +377,36 @@
           <button class="btn" onclick="closeDiagnosis()">收起診斷</button>
         </div>
       </div>
-      <div class="diag-grid">
-        <div class="diag-box">
-          <h4>📊 Minervini / VCP 技術交易體檢</h4>
-          <ul id="diagTechChecks" class="check-list"></ul>
+
+      <!-- 3-Perspective Tabs: Technical / SEC Insiders / Options Flow -->
+      <div class="diag-tabs">
+        <button class="diag-tab active" data-dtab="tech" onclick="switchDiagTab('tech')">📊 技術體檢（Stage / VCP / EMA）</button>
+        <button class="diag-tab" data-dtab="insiders" onclick="switchDiagTab('insiders')">🏛️ SEC 高管買賣（Form 4）</button>
+        <button class="diag-tab" data-dtab="options" onclick="switchDiagTab('options')">⚡ 期權成交・異動・對沖分析</button>
+      </div>
+
+      <!-- Pane 1: Technical Diagnosis -->
+      <div id="diagPane-tech" class="diag-pane active">
+        <div class="diag-grid">
+          <div class="diag-box">
+            <h4>📊 Minervini / VCP 技術交易體檢</h4>
+            <ul id="diagTechChecks" class="check-list"></ul>
+          </div>
+          <div class="diag-box">
+            <h4>🎯 對比目前設定的選股條件</h4>
+            <ul id="diagUserChecks" class="check-list"></ul>
+          </div>
         </div>
-        <div class="diag-box">
-          <h4>🎯 對比目前設定的選股條件</h4>
-          <ul id="diagUserChecks" class="check-list"></ul>
-        </div>
+      </div>
+
+      <!-- Pane 2: SEC EDGAR Form 4 Insiders -->
+      <div id="diagPane-insiders" class="diag-pane">
+        <div id="insidersContent" style="color:var(--muted); padding:10px 0;">點擊此分頁將從美國證監會（SEC EDGAR）載入最新 Form 4 高管買賣紀錄...</div>
+      </div>
+
+      <!-- Pane 3: Options Flow, Unusual Activity & Hedging -->
+      <div id="diagPane-options" class="diag-pane">
+        <div id="optionsContent" style="color:var(--muted); padding:10px 0;">點擊此分頁將載入最新期權鏈成交、大單與機構對沖分析...</div>
       </div>
     </div>
 
@@ -716,6 +763,7 @@
         <a href="/guide/vcp">VCP 型態指南</a>
         <a href="/guide/stage-analysis">Stage 1–4 階段分析</a>
         <a href="/guide/ema-rs">EMA 與 RS 指標</a>
+        <a href="/guide/insider-options">SEC 高管與期權異動</a>
         <a href="/faq">常見問題 FAQ</a>
         <a href="/about">關於與聯絡</a>
         <a href="/disclaimer">免責聲明（Disclaimer）</a>
@@ -749,6 +797,204 @@
     let maMode = 'ema'; // 'ema' (9/21/50/200/240) | 'sma' (50/150/200)
     let hoverIdx = -1;
     let lastDiagData = null;
+    let activeDiagTab = 'tech';
+    let loadedInsidersSym = null;
+    let loadedOptionsSym = null;
+    let lastOptionsData = null;
+    let optionsSubView = 'whale';
+
+    function fmtUsd(val) {
+      if (val == null || isNaN(val)) return '$0';
+      const abs = Math.abs(val);
+      const sign = val < 0 ? '-' : '';
+      if (abs >= 1e9) return sign + '$' + (abs / 1e9).toFixed(2) + 'B';
+      if (abs >= 1e6) return sign + '$' + (abs / 1e6).toFixed(2) + 'M';
+      if (abs >= 1e3) return sign + '$' + (abs / 1e3).toFixed(1) + 'K';
+      return sign + '$' + Math.round(abs).toLocaleString('en-US');
+    }
+
+    function switchDiagTab(tab) {
+      activeDiagTab = tab;
+      document.querySelectorAll('.diag-tab').forEach(el => {
+        el.classList.toggle('active', el.dataset.dtab === tab);
+      });
+      document.querySelectorAll('.diag-pane').forEach(el => {
+        el.classList.toggle('active', el.id === 'diagPane-' + tab);
+      });
+      if (!lastDiagData) return;
+      const sym = lastDiagData.symbol;
+      if (tab === 'insiders' && loadedInsidersSym !== sym) {
+        loadInsiders(sym, false);
+      } else if (tab === 'options' && loadedOptionsSym !== sym) {
+        loadOptions(sym, lastDiagData.record ? lastDiagData.record.price : null, false);
+      }
+    }
+
+    async function loadInsiders(sym, forceRefresh) {
+      const box = document.getElementById('insidersContent');
+      box.innerHTML = `<div style="padding:14px; color:var(--muted);">⏳ 正在從美國證監會（SEC EDGAR）抓取 <b>${sym}</b> 最新 Form 4 高管交易申報（約 2–4 秒）...</div>`;
+      try {
+        const r = await fetch(`/api/insiders/${encodeURIComponent(sym)}?refresh=${forceRefresh ? 1 : 0}`);
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+        loadedInsidersSym = sym;
+        renderInsiders(d);
+      } catch (e) {
+        box.innerHTML = `<div class="signal-box sig-bear">❌ 載入 SEC Form 4 數據失敗：${e.message}</div>`;
+      }
+    }
+
+    function renderInsiders(d) {
+      const box = document.getElementById('insidersContent');
+      if (!d.available) {
+        box.innerHTML = `<div class="signal-box">${d.reason || '無 SEC Form 4 資料'}</div>`;
+        return;
+      }
+      const s = d.summary || {};
+      const sigCls = d.signal === 'bullish' ? 'sig-bull' : (d.signal === 'bearish' ? 'sig-bear' : (d.signal === 'mixed' ? 'sig-warn' : ''));
+      const sigIcon = d.signal === 'bullish' ? '🟢' : (d.signal === 'bearish' ? '🔴' : (d.signal === 'mixed' ? '🟡' : '⚪'));
+      const txs = d.transactions || [];
+      const rowsHtml = txs.length
+        ? txs.map(t => {
+            const bCls = t.action === 'buy' ? 'b-green' : (t.action === 'sell' ? 'b-red' : 'b-gray');
+            return `<tr>
+              <td class="mono">${t.tx_date}</td>
+              <td><b>${t.insider_name}</b><span class="sub-txt">${t.role}</span></td>
+              <td><span class="badge ${bCls}">${t.label} (${t.code})</span></td>
+              <td class="mono">${Number(t.shares).toLocaleString('en-US')}</td>
+              <td class="mono">${t.price != null ? '$' + Number(t.price).toFixed(2) : '-'}</td>
+              <td class="mono" style="font-weight:700; color:${t.action === 'buy' ? '#34d399' : (t.action === 'sell' ? '#f87171' : 'var(--muted)')}">${t.value_usd > 0 ? fmtUsd(t.value_usd) : '-'}</td>
+              <td><a href="${t.sec_url}" target="_blank" rel="noopener" style="color:#60a5fa; text-decoration:none;">SEC 原文 ↗</a></td>
+            </tr>`;
+          }).join('')
+        : `<tr><td colspan="7" style="text-align:center; padding:18px; color:var(--muted);">近期未見非衍生品 Form 4 交易明細</td></tr>`;
+
+      box.innerHTML = `
+        <div class="signal-box ${sigCls}">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <b style="font-size:13.5px; color:#fff;">${sigIcon} ${d.signal_title}</b>
+            <div style="display:flex; gap:8px;">
+              ${d.sec_company_url ? `<a class="btn" style="padding:3px 9px; font-size:11px;" href="${d.sec_company_url}" target="_blank" rel="noopener">開啟 SEC 官方檔案 ↗</a>` : ''}
+              <button class="btn" style="padding:3px 9px; font-size:11px;" onclick="loadInsiders('${d.symbol}', true)">刷新 SEC</button>
+            </div>
+          </div>
+          <div style="color:var(--muted); margin-top:4px;">${d.signal_summary}</div>
+        </div>
+        <div class="mini-kpis">
+          <div class="mini-kpi"><div class="mk-l">公開市場買入 (Code P)</div><div class="mk-v" style="color:#34d399">${fmtUsd(s.buy_value_usd)} <span style="font-size:11px; color:var(--muted)">(${s.buy_count || 0}筆)</span></div></div>
+          <div class="mini-kpi"><div class="mk-l">公開市場賣出 (Code S)</div><div class="mk-v" style="color:#f87171">${fmtUsd(s.sell_value_usd)} <span style="font-size:11px; color:var(--muted)">(${s.sell_count || 0}筆)</span></div></div>
+          <div class="mini-kpi"><div class="mk-l">高管淨買賣金額</div><div class="mk-v" style="color:${(s.net_value_usd || 0) >= 0 ? '#34d399' : '#f87171'}">${(s.net_value_usd || 0) > 0 ? '+' : ''}${fmtUsd(s.net_value_usd)}</div></div>
+          <div class="mini-kpi"><div class="mk-l">檢視 Form 4 申報</div><div class="mk-v">${s.filings_checked || 0} 份</div></div>
+        </div>
+        <div class="sub-table-wrap">
+          <table>
+            <thead><tr><th>交易日期</th><th>高管姓名 / 職位</th><th>交易類型</th><th>股數</th><th>均價</th><th>估算金額</th><th>來源</th></tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+        <div style="font-size:11px; color:var(--muted); margin-top:6px;">數據來源：美國證監會（SEC EDGAR）公開 Form 4 XML 文件。Code P 為公開買入、Code S 為公開賣出；Code M/A/F 屬期權行權、股權激勵或自動扣稅，僅供量化研究參考。</div>
+      `;
+    }
+
+    async function loadOptions(sym, spotPrice, forceRefresh) {
+      const box = document.getElementById('optionsContent');
+      box.innerHTML = `<div style="padding:14px; color:var(--muted);">⏳ 正在掃描 <b>${sym}</b> 近期期權鏈成交量、大單與機構對沖狀況（約 2–5 秒）...</div>`;
+      try {
+        const spotParam = spotPrice ? `&spot=${encodeURIComponent(spotPrice)}` : '';
+        const r = await fetch(`/api/options/${encodeURIComponent(sym)}?refresh=${forceRefresh ? 1 : 0}${spotParam}`);
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+        loadedOptionsSym = sym;
+        lastOptionsData = d;
+        optionsSubView = 'whale';
+        renderOptions();
+      } catch (e) {
+        box.innerHTML = `<div class="signal-box sig-bear">❌ 載入期權鏈數據失敗：${e.message}</div>`;
+      }
+    }
+
+    function setOptionsSubView(mode) {
+      optionsSubView = mode;
+      renderOptions();
+    }
+
+    function renderOptions() {
+      const box = document.getElementById('optionsContent');
+      const d = lastOptionsData;
+      if (!d) return;
+      if (!d.available) {
+        box.innerHTML = `<div class="signal-box">${d.reason || '無可交易期權鏈數據'}</div>`;
+        return;
+      }
+      const s = d.summary || {};
+      const h = d.hedging || {};
+      const sigCls = d.sentiment === 'bullish' ? 'sig-bull' : (d.sentiment === 'bearish' ? 'sig-bear' : (d.sentiment === 'hedged' ? 'sig-warn' : ''));
+      const sigIcon = d.sentiment === 'bullish' ? '🔥' : (d.sentiment === 'hedged' ? '🛡' : (d.sentiment === 'bearish' ? '⚠️' : '⚖️'));
+      const hedgeCls = h.level === '高' ? 'sig-warn' : (h.level === '中' ? 'sig-warn' : '');
+      const hedgeBadge = h.level === '高' ? '<span class="badge b-red">對沖訊號：高</span>' : (h.level === '中' ? '<span class="badge b-amber">對沖訊號：中</span>' : '<span class="badge b-green">對沖訊號：低</span>');
+
+      const list = optionsSubView === 'unusual' ? (d.unusual_contracts || []) : (d.top_contracts || []);
+      const rowsHtml = list.length
+        ? list.map(c => {
+            const sideBadge = c.side === 'CALL' ? '<span class="badge b-green">CALL 看漲</span>' : '<span class="badge b-red">PUT 看跌</span>';
+            const flagsHtml = (c.flags || []).map(f => {
+              const fc = f === '大單' ? 'b-blue' : (f === '異動' ? 'b-amber' : 'b-red');
+              return `<span class="badge ${fc}">${f}</span>`;
+            }).join(' ');
+            return `<tr>
+              <td>${sideBadge}</td>
+              <td class="mono">${c.expiration}</td>
+              <td class="mono"><b>$${c.strike.toFixed(2)}</b> <span style="font-size:10.5px; color:var(--muted)">(${c.moneyness} ${c.dist_pct > 0 ? '+' : ''}${c.dist_pct}%)</span></td>
+              <td class="mono">$${c.price.toFixed(2)}</td>
+              <td class="mono" style="font-weight:700">${c.volume.toLocaleString('en-US')}</td>
+              <td class="mono">${c.open_interest.toLocaleString('en-US')}</td>
+              <td class="mono" style="color:${c.vol_oi >= 1.2 ? '#fbbf24' : 'var(--text)'}; font-weight:${c.vol_oi >= 1.2 ? '700' : '400'}">${c.vol_oi.toFixed(2)}x</td>
+              <td class="mono">${c.iv_pct != null ? c.iv_pct.toFixed(1) + '%' : '-'}</td>
+              <td class="mono" style="font-weight:700; color:${c.side === 'CALL' ? '#34d399' : '#f87171'}">${fmtUsd(c.est_premium_usd)}</td>
+              <td>${flagsHtml || '<span class="badge b-gray">一般</span>'}</td>
+            </tr>`;
+          }).join('')
+        : `<tr><td colspan="10" style="text-align:center; padding:18px; color:var(--muted);">暫無活躍期權合約成交</td></tr>`;
+
+      box.innerHTML = `
+        <div class="signal-box ${sigCls}">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <b style="font-size:13.5px; color:#fff;">${sigIcon} ${d.sentiment_title}</b>
+            <button class="btn" style="padding:3px 9px; font-size:11px;" onclick="loadOptions('${d.symbol}', ${d.spot_price || 'null'}, true)">刷新期權鏈</button>
+          </div>
+          <div style="color:var(--muted); margin-top:4px;">${d.sentiment_summary}</div>
+          <div style="font-size:11px; color:#93c5fd; margin-top:4px;">分析到期日：${(d.expirations_analyzed || []).join(' · ')}</div>
+        </div>
+
+        <div class="signal-box ${hedgeCls}">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <b>🛡 對沖情況自動偵測：</b> ${hedgeBadge}
+            <span class="mono" style="font-size:11.5px; color:var(--muted);">價外 OTM Put 成交 ${(h.otm_put_volume || 0).toLocaleString('en-US')} 張（估算 ${fmtUsd(h.otm_put_premium_usd)}）</span>
+          </div>
+          <div style="color:var(--muted); margin-top:4px;">${h.note || ''}</div>
+        </div>
+
+        <div class="mini-kpis">
+          <div class="mini-kpi"><div class="mk-l">Call 總成交 / 估算權利金</div><div class="mk-v" style="color:#34d399">${(s.call_volume || 0).toLocaleString('en-US')} <span style="font-size:11px; color:var(--muted)">(${fmtUsd(s.call_premium_usd)})</span></div></div>
+          <div class="mini-kpi"><div class="mk-l">Put 總成交 / 估算權利金</div><div class="mk-v" style="color:#f87171">${(s.put_volume || 0).toLocaleString('en-US')} <span style="font-size:11px; color:var(--muted)">(${fmtUsd(s.put_premium_usd)})</span></div></div>
+          <div class="mini-kpi"><div class="mk-l">Put / Call 成交量比</div><div class="mk-v" style="color:${s.pc_vol_ratio >= 1.1 ? '#fbbf24' : '#60a5fa'}">${s.pc_vol_ratio ?? '-'} <span style="font-size:11px; color:var(--muted)">(OI比 ${s.pc_oi_ratio ?? '-'})</span></div></div>
+          <div class="mini-kpi"><div class="mk-l">大單 / 異動合約 · ATM IV</div><div class="mk-v">${s.whale_count || 0} 大單 / ${s.unusual_count || 0} 異動 <span style="font-size:11px; color:var(--muted)">· IV ${s.avg_atm_iv_pct != null ? s.avg_atm_iv_pct + '%' : '-'}</span></div></div>
+        </div>
+
+        <div style="display:flex; gap:8px; margin:8px 0; flex-wrap:wrap;">
+          <button class="btn ${optionsSubView === 'whale' ? 'btn-primary' : ''}" style="padding:5px 10px;" onclick="setOptionsSubView('whale')">🐋 大單金額排行（Top 16）</button>
+          <button class="btn ${optionsSubView === 'unusual' ? 'btn-primary' : ''}" style="padding:5px 10px;" onclick="setOptionsSubView('unusual')">🔥 Vol &gt; OI 異動排行（Top 10）</button>
+        </div>
+
+        <div class="sub-table-wrap">
+          <table>
+            <thead><tr><th>方向</th><th>到期日</th><th>行使價 (價內外)</th><th>參考價</th><th>成交量</th><th>未平倉 OI</th><th>Vol/OI</th><th>IV%</th><th>估算成交額</th><th>訊號</th></tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+        <div style="font-size:11px; color:var(--muted); margin-top:6px;">註：基於公開期權鏈快照估算大額權利金（成交量 × 中間價 × 100）與 Vol/OI 新開倉異動，非交易所逐筆買賣盤方向（OPRA Tape），僅供研究參考。</div>
+      `;
+    }
 
     function highlightActiveSelects() {
       document.querySelectorAll('.card select').forEach(sel => {
@@ -1070,6 +1316,21 @@
     function renderDiagnosisCard(data) {
       const card = document.getElementById('diagCard');
       const rec = data.record;
+      if (loadedInsidersSym !== rec.symbol) {
+        if (activeDiagTab === 'insiders') {
+          setTimeout(() => loadInsiders(rec.symbol, false), 0);
+        } else {
+          document.getElementById('insidersContent').innerHTML = `<div style="color:var(--muted); padding:10px 0;">點擊此分頁將從美國證監會（SEC EDGAR）載入 <b>${rec.symbol}</b> 最新 Form 4 高管買賣紀錄...</div>`;
+        }
+      }
+      if (loadedOptionsSym !== rec.symbol) {
+        lastOptionsData = null;
+        if (activeDiagTab === 'options') {
+          setTimeout(() => loadOptions(rec.symbol, rec.price, false), 0);
+        } else {
+          document.getElementById('optionsContent').innerHTML = `<div style="color:var(--muted); padding:10px 0;">點擊此分頁將載入 <b>${rec.symbol}</b> 最新期權鏈成交、大單與機構對沖分析...</div>`;
+        }
+      }
       const v = data.verdict;
       const userItems = evaluateAgainstUserFilters(rec);
       const userFailed = userItems.filter(x => !x.passed).length;

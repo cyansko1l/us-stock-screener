@@ -12,6 +12,7 @@ NAV_LINKS = [
     ("/guide/vcp", "VCP 型態指南"),
     ("/guide/stage-analysis", "Stage 1–4 階段分析"),
     ("/guide/ema-rs", "EMA 與 RS 指標"),
+    ("/guide/insider-options", "SEC 高管與期權異動"),
     ("/faq", "常見問題 FAQ"),
     ("/about", "關於與聯絡"),
 ]
@@ -362,6 +363,43 @@ PAGES: dict[str, dict[str, str]] = {
 <div class="cta-box">
   <div><strong>自由組合篩選：</strong>支援獨立勾選每組 EMA 條件與 RS ≥ 90，並可隨時設為「不限」跳過。</div>
   <a class="btn-primary" href="/">前往篩選器體驗 →</a>
+</div>
+""",
+    },
+    "/guide/insider-options": {
+        "title": "SEC Form 4 高管買賣與期權異動／對沖判讀指南",
+        "description": "了解如何閱讀美國證監會（SEC EDGAR）Form 4 內部人交易申報（Code P 公開買入 vs Code S 賣出），以及如何透過 Put/Call 比、Vol/OI 異動與價外 Put 判斷機構對沖與大單資金動向。",
+        "body": """
+<h1>SEC Form 4 高管買賣與期權異動／對沖判讀指南</h1>
+<p class="lead">結合基本面籌碼（美國證監會內部人真金白銀申報）與衍生品市場動向（期權大單、Vol/OI 異動與價外 Put 對沖），能幫助交易者在技術型態之外多一層機構視角。</p>
+
+<h2>一、如何解讀美國證監會（SEC）Form 4 內部人交易？</h2>
+<p>根據美國證券法規，上市公司執行長（CEO）、財務長（CFO）、董事及持股 10% 以上大股東在買賣自家公司股票後，必須於 <strong>2 個工作日內</strong>向美國證監會（SEC EDGAR）提交 <strong>Form 4</strong> 文件。解讀時最關鍵的是區分交易代碼（Transaction Code）：</p>
+<ul>
+  <li><strong>Code P（公開市場買入 Open Market Purchase）</strong>：高管從公開市場自掏腰包買入自家股票。傳奇基金經理 Peter Lynch 曾說過：「高管賣股可能有許多理由，但買股往往只有一個理由——他們認為股價被低估。」特別是多名高管在相近時期同步出現 Code P 買入時，訊號更具參考價值。</li>
+  <li><strong>Code S（公開市場賣出 Open Market Sale）</strong>：需留意許多美股高管會預先簽署 <strong>10b5-1 定期減持計劃</strong>套現支付生活費或分散資產，因此單筆賣出未必等於看壞公司；但若高位出現多位核心高管密集大額減持，同時股價跌破關鍵均線進入 Stage 3，便須提高警覺。</li>
+  <li><strong>Code M / A / F（行權、股權激勵與扣稅）</strong>：屬於薪酬制度下的期權行權、限制性股票發放或自動扣稅，<strong>不代表高管主動看多或看空</strong>，USStockScan 已自動將其與公開市場買賣分開統計。</li>
+</ul>
+
+<h2>二、如何從期權成交看出「異動」、「大單」與「機構對沖」？</h2>
+<table>
+  <thead>
+    <tr><th>觀察指標</th><th>量化特徵</th><th>市場解讀</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>🐋 大單合約（Whale Flow）</strong></td><td>單一合約估算成交權利金 ≥ $500,000 美元</td><td>反映機構或大戶資金集中押注特定到期日與行使價。</td></tr>
+    <tr><td><strong>🔥 成交異動（Vol &gt; OI）</strong></td><td>當日成交量超過現有未平倉量（Vol/OI ≥ 1.2x 且成交 ≥ 300 張）</td><td>代表極高機率為<strong>當日全新開倉</strong>的異常資金部位，而非舊倉平倉。</td></tr>
+    <tr><td><strong>🛡 疑似機構對沖（Hedging）</strong></td><td>價外（OTM）Put 出現大額權利金或高 P/C 比（≥ 1.15）</td><td>當強勢股處於 Stage 2 上升趨勢但價外 Put 放量，常見於機構為現貨多倉購買「保險」防範短線回調或財報波動。</td></tr>
+  </tbody>
+</table>
+
+<div class="callout-warn">
+  <strong>數據與風險說明：</strong>本網站之期權分析基於公開期權鏈快照（成交量 × 中間價 × 100）進行大額估算，並非交易所逐筆買賣盤方向（OPRA Tape），大額買單與賣單皆計入總成交量；SEC 數據則直接取自美國證監會官方公開申報文件。所有資料僅供研究參考，不構成投資建議。
+</div>
+
+<div class="cta-box">
+  <div><strong>立即查詢任何美股的高管買賣與期權大單：</strong>輸入代號一秒切換「技術體檢 / SEC 高管 / 期權異動」三大視角。</div>
+  <a class="btn-primary" href="/">前往美股即時篩選器 →</a>
 </div>
 """,
     },

@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlparse
 
 from pages import PAGES, render_page
 from screener_engine import SECTORS, ScreenerManager
+from sec_options import SecOptionsAnalyzer
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, "static")
@@ -31,6 +32,7 @@ SCAN_INTERVAL_MINUTES = int(os.environ.get("SCAN_INTERVAL_MINUTES", "30" if PUBL
 DEFAULT_SCAN_SIZE = int(os.environ.get("DEFAULT_SCAN_SIZE", "500"))
 
 MANAGER = ScreenerManager()
+SEC_OPT = SecOptionsAnalyzer()
 
 
 class ScreenerHTTPHandler(BaseHTTPRequestHandler):
@@ -187,6 +189,44 @@ class ScreenerHTTPHandler(BaseHTTPRequestHandler):
 
         if path == "/api/scan/status":
             self._send_json(MANAGER.get_status())
+            return
+
+        if path.startswith("/api/insiders/"):
+            sym = path.split("/api/insiders/", 1)[1].strip("/")
+            if not sym:
+                self._send_json({"error": "請輸入美股代號"}, status=400)
+                return
+            if not MANAGER.check_rate_limit(self._client_ip(), max_per_min=20):
+                self._send_json({"error": "查詢過於頻繁，請稍候 1 分鐘再試。"}, status=429)
+                return
+            force = qs.get("refresh", ["0"])[0] in ("1", "true", "yes")
+            try:
+                data = SEC_OPT.get_sec_insiders(sym, max_filings=12, force_refresh=force)
+                self._send_json(data)
+            except Exception as e:
+                self._send_json({"error": f"取得 SEC Form 4 數據失敗：{e}"}, status=500)
+            return
+
+        if path.startswith("/api/options/"):
+            sym = path.split("/api/options/", 1)[1].strip("/")
+            if not sym:
+                self._send_json({"error": "請輸入美股代號"}, status=400)
+                return
+            if not MANAGER.check_rate_limit(self._client_ip(), max_per_min=20):
+                self._send_json({"error": "查詢過於頻繁，請稍候 1 分鐘再試。"}, status=429)
+                return
+            force = qs.get("refresh", ["0"])[0] in ("1", "true", "yes")
+            spot = None
+            if "spot" in qs:
+                try:
+                    spot = float(qs["spot"][0])
+                except Exception:
+                    spot = None
+            try:
+                data = SEC_OPT.get_options_flow(sym, spot_price=spot, force_refresh=force)
+                self._send_json(data)
+            except Exception as e:
+                self._send_json({"error": f"取得期權鏈數據失敗：{e}"}, status=500)
             return
 
         if path.startswith("/api/analyze/"):
