@@ -15,7 +15,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from market_hub import get_market_calendar, get_market_news, get_sector_pulse
+from market_hub import get_market_calendar, get_market_heatmap, get_market_news, get_sector_pulse
 from pages import PAGES, render_page
 from screener_engine import SECTORS, ScreenerManager
 from sec_options import SecOptionsAnalyzer
@@ -230,6 +230,14 @@ class ScreenerHTTPHandler(BaseHTTPRequestHandler):
                 self._send_json(get_sector_pulse(force_refresh=force))
             except Exception as e:
                 self._send_json({"sectors": [], "error": str(e)}, status=500)
+            return
+
+        if path == "/api/market/heatmap":
+            force = qs.get("refresh", ["0"])[0] in ("1", "true", "yes")
+            try:
+                self._send_json(get_market_heatmap(force_refresh=force))
+            except Exception as e:
+                self._send_json({"sectors": [], "stock_count": 0, "error": str(e)}, status=500)
             return
 
         if path == "/api/scan/status":

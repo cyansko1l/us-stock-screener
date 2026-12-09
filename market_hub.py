@@ -190,6 +190,69 @@ _cache_lock = threading.Lock()
 _news_cache: dict[str, Any] = {"ts": 0.0, "data": None}
 _cal_cache: dict[str, Any] = {"ts": 0.0, "data": None}
 _sector_cache: dict[str, Any] = {"ts": 0.0, "data": None}
+_heatmap_cache: dict[str, Any] = {"ts": 0.0, "data": None}
+
+# Map NASDAQ screener sector names to Finviz-style display labels + our Screener filter values
+HEATMAP_SECTOR_MAP = {
+    "Technology": ("TECHNOLOGY", "科技", "Technology"),
+    "Finance": ("FINANCIAL", "金融", "Financial Services"),
+    "Health Care": ("HEALTHCARE", "醫療保健", "Healthcare"),
+    "Telecommunications": ("COMMUNICATION", "通訊服務", "Communication Services"),
+    "Consumer Discretionary": ("CONSUMER CYCLICAL", "非必需消費", "Consumer Cyclical"),
+    "Industrials": ("INDUSTRIALS", "工業", "Industrials"),
+    "Consumer Staples": ("CONSUMER DEFENSIVE", "必需消費", "Consumer Defensive"),
+    "Energy": ("ENERGY", "能源", "Energy"),
+    "Utilities": ("UTILITIES", "公用事業", "Utilities"),
+    "Real Estate": ("REAL ESTATE", "房地產", "Real Estate"),
+    "Basic Materials": ("BASIC MATERIALS", "原材料", "Basic Materials"),
+}
+
+# Reassign iconic S&P 500 mega-caps whose NASDAQ sector differs from Finviz's S&P 500 Map
+HEATMAP_SECTOR_OVERRIDES = {
+    # Communication Services
+    "GOOGL": "Telecommunications", "META": "Telecommunications", "NFLX": "Telecommunications",
+    "DIS": "Telecommunications", "TMUS": "Telecommunications", "VZ": "Telecommunications",
+    "T": "Telecommunications", "CMCSA": "Telecommunications", "CHTR": "Telecommunications",
+    "EA": "Telecommunications", "TTWO": "Telecommunications", "WBD": "Telecommunications",
+    "SPOT": "Telecommunications", "RBLX": "Telecommunications", "OMC": "Telecommunications",
+    "LYV": "Telecommunications",
+    # Technology
+    "CSCO": "Technology", "ANET": "Technology", "AVGO": "Technology", "PLTR": "Technology",
+    "MSI": "Technology", "APH": "Technology", "GLW": "Technology", "TEL": "Technology",
+    "ACN": "Technology", "IBM": "Technology", "ORCL": "Technology", "CRM": "Technology",
+    "NOW": "Technology", "PANW": "Technology", "CRWD": "Technology", "FTNT": "Technology",
+    # Financial
+    "V": "Finance", "MA": "Finance", "AXP": "Finance", "BRK-B": "Finance",
+    "PYPL": "Finance", "COF": "Finance", "SPGI": "Finance", "ICE": "Finance",
+    "CME": "Finance", "MCO": "Finance", "BLK": "Finance", "BX": "Finance", "KKR": "Finance",
+    # Consumer Cyclical
+    "TSLA": "Consumer Discretionary", "AMZN": "Consumer Discretionary", "HD": "Consumer Discretionary",
+    "MCD": "Consumer Discretionary", "TJX": "Consumer Discretionary", "LOW": "Consumer Discretionary",
+    "BKNG": "Consumer Discretionary", "SBUX": "Consumer Discretionary", "ABNB": "Consumer Discretionary",
+    "RCL": "Consumer Discretionary", "ORLY": "Consumer Discretionary", "NKE": "Consumer Discretionary",
+    # Consumer Defensive
+    "WMT": "Consumer Staples", "COST": "Consumer Staples", "PG": "Consumer Staples",
+    "KO": "Consumer Staples", "PEP": "Consumer Staples", "PM": "Consumer Staples",
+    "MO": "Consumer Staples", "CL": "Consumer Staples", "EL": "Consumer Staples",
+    "KR": "Consumer Staples", "TGT": "Consumer Staples", "MDLZ": "Consumer Staples",
+    # Healthcare
+    "TMO": "Health Care", "DHR": "Health Care", "UNH": "Health Care", "CVS": "Health Care",
+    "CI": "Health Care", "ELV": "Health Care", "ISRG": "Health Care", "SYK": "Health Care",
+    "BSX": "Health Care", "MDT": "Health Care", "HCA": "Health Care", "MCK": "Health Care",
+    # Energy
+    "WMB": "Energy", "KMI": "Energy", "SLB": "Energy", "BKR": "Energy",
+}
+
+# Exclude duplicate share classes & non-S&P foreign ADRs / special tickers from the US S&P heatmap
+HEATMAP_SKIP_SYMBOLS = {
+    "GOOG", "BRK/A", "BRK.A", "FOX", "NWS", "NWSA", "LBRDA", "LILA", "DISCK",
+    "SPCX", "ANT", "BABA", "PDD", "JD", "NVO", "AZN", "SAP", "ASML", "HSBC", "SONY",
+    "TM", "SNY", "BHP", "RIO", "SHELL", "SHEL", "TTE", "BP", "UL", "DEO", "GSK",
+    "NVS", "TD", "RY", "BMO", "BNS", "SHOP", "SE", "MELI", "NU", "ARM", "TSM",
+    "VALE", "PBR", "SAN", "BBVA", "UBS", "ING", "HDB", "IBN", "INFY", "BIDU",
+    "KOF", "BUD", "ENB", "AEM", "CNQ", "SU", "TRP", "BCE", "CP", "CNI", "NTR",
+    "ITUB", "BTI", "RELX", "NGG", "AMX", "FMX", "SCCO", "WPM", "FNV", "GFI",
+}
 
 
 def _clean_text(s: str | None) -> str:
@@ -829,4 +892,127 @@ def get_sector_pulse(force_refresh: bool = False) -> dict[str, Any]:
     with _cache_lock:
         _sector_cache["ts"] = now
         _sector_cache["data"] = payload
+    return payload
+
+
+def get_market_heatmap(force_refresh: bool = False) -> dict[str, Any]:
+    """
+    Build Finviz-style S&P 500 / US mega-cap Market Heatmap data in 1 fast cloud-safe call
+    using NASDAQ Official Screener API (0-Token, ~1s, cached 5 minutes).
+    """
+    now = time.time()
+    with _cache_lock:
+        if not force_refresh and _heatmap_cache["data"] and (now - _heatmap_cache["ts"] < 300):
+            return _heatmap_cache["data"]
+
+    url = "https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=400&offset=0&download=true"
+    sectors_bucket: dict[str, list[dict[str, Any]]] = {}
+
+    try:
+        r = requests.get(url, headers=HTTP_HEADERS, timeout=14)
+        if r.ok:
+            rows = (r.json().get("data") or {}).get("rows") or []
+            parsed: list[dict[str, Any]] = []
+            for row in rows:
+                raw_sym = (row.get("symbol") or "").strip().upper()
+                if not raw_sym or "^" in raw_sym or raw_sym in HEATMAP_SKIP_SYMBOLS:
+                    continue
+                # Normalize BRK/B -> BRK-B for chart/screener compatibility
+                sym = raw_sym.replace("/", "-")
+                if len(sym) > 5:
+                    continue
+                mcap_b = _parse_mcap_b(row.get("marketCap"))
+                if mcap_b < 8.0:
+                    continue
+                raw_sec = (row.get("sector") or "").strip()
+                sec_key = HEATMAP_SECTOR_OVERRIDES.get(sym, raw_sec)
+                if sec_key not in HEATMAP_SECTOR_MAP:
+                    continue
+                # Parse live price & 1D % change
+                p_str = (row.get("lastsale") or "").replace("$", "").replace(",", "").strip()
+                pct_str = (row.get("pctchange") or "").replace("%", "").replace(",", "").strip()
+                try:
+                    price = round(float(p_str), 2)
+                except Exception:
+                    price = 0.0
+                try:
+                    pct = round(float(pct_str), 2)
+                except Exception:
+                    pct = 0.0
+                parsed.append(
+                    {
+                        "symbol": sym,
+                        "name": _clean_text(row.get("name")) or sym,
+                        "sec_key": sec_key,
+                        "price": price,
+                        "pct": pct,
+                        "mcap_b": mcap_b,
+                    }
+                )
+
+            parsed.sort(key=lambda x: x["mcap_b"], reverse=True)
+            # Cap per-sector counts to ~180 total stocks so mega-caps & smaller sectors both look crisp like Finviz
+            per_sec_cap = {
+                "Technology": 34,
+                "Finance": 24,
+                "Health Care": 22,
+                "Consumer Discretionary": 18,
+                "Telecommunications": 14,
+                "Industrials": 20,
+                "Consumer Staples": 14,
+                "Energy": 12,
+                "Utilities": 10,
+                "Real Estate": 10,
+                "Basic Materials": 10,
+            }
+            for item in parsed:
+                sk = item["sec_key"]
+                bucket = sectors_bucket.setdefault(sk, [])
+                if len(bucket) < per_sec_cap.get(sk, 14):
+                    bucket.append(
+                        {
+                            "symbol": item["symbol"],
+                            "name": item["name"],
+                            "price": item["price"],
+                            "pct": item["pct"],
+                            "mcap_b": item["mcap_b"],
+                        }
+                    )
+    except Exception as e:
+        print(f"[market_hub] Heatmap fetch error: {e}")
+
+    sectors_out: list[dict[str, Any]] = []
+    total_stocks = 0
+    for sk, stocks in sectors_bucket.items():
+        if not stocks:
+            continue
+        en_lbl, zh_lbl, filter_sec = HEATMAP_SECTOR_MAP[sk]
+        total_mcap = round(sum(s["mcap_b"] for s in stocks), 2)
+        weighted_pct = (
+            round(sum(s["pct"] * s["mcap_b"] for s in stocks) / total_mcap, 2)
+            if total_mcap > 0
+            else 0.0
+        )
+        total_stocks += len(stocks)
+        sectors_out.append(
+            {
+                "key": filter_sec,
+                "label_en": en_lbl,
+                "label_zh": zh_lbl,
+                "total_mcap_b": total_mcap,
+                "avg_pct": weighted_pct,
+                "stocks": stocks,
+            }
+        )
+
+    sectors_out.sort(key=lambda x: x["total_mcap_b"], reverse=True)
+    payload = {
+        "updated_hkt": dt.datetime.now(TZ_HKT).strftime("%Y-%m-%d %H:%M HKT"),
+        "stock_count": total_stocks,
+        "sectors": sectors_out,
+    }
+    if total_stocks > 0:
+        with _cache_lock:
+            _heatmap_cache["ts"] = now
+            _heatmap_cache["data"] = payload
     return payload

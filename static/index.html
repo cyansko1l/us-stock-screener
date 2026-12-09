@@ -926,21 +926,128 @@
     .ff-ev-zh { font-weight: 600; color: var(--ink); font-size: 12.5px; }
     .ff-ev-en { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; }
 
-    .sector-grid {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-      gap: 1px; background: var(--border);
+    /* FINVIZ-STYLE INTERACTIVE MARKET HEATMAP (SQUARIFIED TREEMAP) */
+    .hm-shell {
+      background: #1f232c;
+      border: 1px solid #2f3542;
+      border-radius: 6px;
+      overflow: hidden;
+      color: #eef0f3;
+      box-shadow: var(--shadow-sm);
     }
-    .sector-tile {
-      background: var(--surface); padding: 11px 13px; border: none; text-align: left;
-      cursor: pointer; font-family: inherit; transition: background-color 0.12s ease;
-      display: flex; flex-direction: column; gap: 4px;
+    .hm-head {
+      padding: 11px 15px;
+      background: #242934;
+      border-bottom: 1px solid #323947;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
     }
-    .sector-tile:hover { background: var(--surface-hover); }
-    .sector-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
-    .sector-zh { font-weight: 700; font-size: 13px; color: var(--ink); }
-    .sector-etf { font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--muted); }
-    .sector-chg { font-family: "JetBrains Mono", monospace; font-size: 14px; font-weight: 700; }
-    .sector-sub { font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--muted); }
+    .hm-title { margin: 0; font-size: 14.5px; font-weight: 700; color: #f5f7fa; letter-spacing: -0.01em; }
+    .hm-sub { font-size: 11.5px; color: #9aa4b5; display: block; margin-top: 2px; }
+    .hm-legend {
+      display: inline-flex; align-items: center; gap: 2px;
+      font-family: "JetBrains Mono", monospace; font-size: 10.5px; font-weight: 600;
+    }
+    .hm-lg-step {
+      padding: 2px 7px; color: #ffffff; border-radius: 2px;
+    }
+    .hm-stage-wrap {
+      padding: 6px;
+      background: #191d24;
+    }
+    .hm-stage {
+      position: relative;
+      width: 100%;
+      height: 580px;
+      overflow: hidden;
+      background: #191d24;
+      user-select: none;
+    }
+    @media (max-width: 900px) {
+      .hm-stage { height: 480px; }
+    }
+    @media (max-width: 600px) {
+      .hm-stage { height: 420px; }
+    }
+    .hm-sector {
+      position: absolute;
+      overflow: hidden;
+      border: 1.5px solid #161920;
+      background: #232732;
+    }
+    .hm-sec-hdr {
+      position: absolute; left: 0; right: 0; top: 0; height: 19px;
+      padding: 0 5px; border: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; gap: 4px;
+      font-family: "Inter", "Noto Sans TC", sans-serif;
+      font-size: 10.5px; font-weight: 700; letter-spacing: 0.02em;
+      color: #f3f5f8; text-transform: uppercase;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      border-bottom: 1px solid #161920;
+      text-align: left;
+    }
+    .hm-sec-hdr:hover { filter: brightness(1.18); }
+    .hm-tile {
+      position: absolute;
+      border: 0.75px solid #1b1f27;
+      padding: 1px 2px;
+      cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; overflow: hidden;
+      color: #ffffff;
+      font-family: "Inter", sans-serif;
+      line-height: 1.12;
+      transition: filter 0.08s ease;
+    }
+    .hm-tile:hover {
+      filter: brightness(1.16);
+      outline: 1.5px solid #ffffff;
+      outline-offset: -1.5px;
+      z-index: 10;
+    }
+    .hm-sym {
+      font-weight: 700;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+      white-space: nowrap;
+    }
+    .hm-pct {
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 600;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+      white-space: nowrap;
+      margin-top: 1px;
+    }
+    .hm-tooltip {
+      display: none;
+      position: fixed;
+      z-index: 950;
+      pointer-events: none;
+      background: #11141a;
+      border: 1px solid #3c4454;
+      border-radius: 5px;
+      padding: 8px 11px;
+      color: #f1f4f8;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+      min-width: 190px;
+      max-width: 260px;
+      font-size: 12px;
+    }
+    .hm-tooltip.show { display: block; }
+    .hm-tt-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+    .hm-tt-sym { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 14px; color: #ffffff; }
+    .hm-tt-pct { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 13px; }
+    .hm-tt-name { color: #b7c0ce; font-size: 11.5px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hm-tt-meta {
+      margin-top: 6px; padding-top: 5px; border-top: 1px solid #282e3a;
+      display: flex; justify-content: space-between; gap: 8px;
+      font-family: "JetBrains Mono", monospace; font-size: 11px; color: #9aa4b5;
+    }
+    .hm-foot {
+      padding: 8px 14px;
+      background: #242934;
+      border-top: 1px solid #323947;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 11.5px; color: #9aa4b5;
+    }
 
     @media (max-width: 980px) {
       .menu-btn { display: inline-flex; }
@@ -1125,16 +1232,34 @@
           </section>
         </div>
 
-        <!-- SECTOR PULSE (11 US SECTORS) -->
-        <section class="sheet" style="overflow:hidden;" aria-label="美股 11 大板塊即時表現">
-          <div class="panel-head">
+        <!-- FINVIZ-STYLE S&P 500 / US MEGA-CAP MARKET HEATMAP -->
+        <section class="hm-shell" aria-label="美股權重熱力圖">
+          <div class="hm-head">
             <div>
-              <h2 class="panel-title">美股 11 大板塊即時強弱（SPDR 板塊 ETF）</h2>
-              <span id="sectorUpdatedTxt" class="panel-meta">點擊任何板塊可直接跳轉至「美股技術篩選器」並套用該板塊過濾</span>
+              <h2 class="hm-title">美股市場權重熱力圖（1 日漲跌幅 · 依市值比例）</h2>
+              <span id="heatmapUpdatedTxt" class="hm-sub">點擊任何股票方塊可即時診斷該股；點擊板塊標題可進入篩選器檢視該板塊</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <div class="hm-legend" aria-label="漲跌幅色階">
+                <span class="hm-lg-step" style="background:#f63538;">-3%</span>
+                <span class="hm-lg-step" style="background:#bf4045;">-2%</span>
+                <span class="hm-lg-step" style="background:#8b444e;">-1%</span>
+                <span class="hm-lg-step" style="background:#414554;">0%</span>
+                <span class="hm-lg-step" style="background:#35764e;">+1%</span>
+                <span class="hm-lg-step" style="background:#2f9e4f;">+2%</span>
+                <span class="hm-lg-step" style="background:#30cc5a;">+3%</span>
+              </div>
+              <button class="btn btn-sm" type="button" style="background:#2f3645; border-color:#434c5e; color:#f1f4f8;" onclick="loadMarketHeatmap(true)">刷新熱力圖</button>
             </div>
           </div>
-          <div id="sectorGrid" class="sector-grid">
-            <div class="empty-state" style="grid-column:1/-1;">正在載入 11 大板塊即時漲跌幅…</div>
+          <div class="hm-stage-wrap">
+            <div id="heatmapStage" class="hm-stage">
+              <div class="empty-state" style="color:#9aa4b5; padding-top:180px;">正在載入美股權重熱力圖…</div>
+            </div>
+          </div>
+          <div class="hm-foot">
+            <span id="heatmapCountTxt">涵蓋美國主要主板大型權重股（按板塊與市值面積繪製）</span>
+            <span>數據來源：NASDAQ 官方即時行情 · 滑鼠移至方塊檢視詳情，點擊即刻診斷</span>
           </div>
         </section>
       </div>
@@ -1543,12 +1668,8 @@
         <div id="chartLegend" class="chart-legend"></div>
       </aside>
     </div>
-      </div><!-- /#view-screener -->
 
-    <!-- BOTTOM GOOGLE ADSENSE SLOT -->
-    <div id="adSlotBottom" class="ad-slot"></div>
-
-    <!-- EDITORIAL METHODOLOGY SECTION (Rich Publisher Content for Readers & AdSense) -->
+    <!-- EDITORIAL METHODOLOGY SECTION (Shown ONLY on Screener/Filter page) -->
     <section class="editorial-section" aria-label="方法論與指標說明">
       <div class="editorial-head">
         <h2>美股 VCP 與 Stage 1–4 量化選股方法論</h2>
@@ -1614,6 +1735,10 @@
         </div>
       </div>
     </section>
+      </div><!-- /#view-screener -->
+
+    <!-- BOTTOM GOOGLE ADSENSE SLOT -->
+    <div id="adSlotBottom" class="ad-slot"></div>
 
     <!-- STRUCTURED FOOTER -->
     <footer class="site-footer">
@@ -1633,6 +1758,9 @@
     </footer>
     </main>
   </div><!-- /.app-shell -->
+
+  <!-- HEATMAP FLOATING TOOLTIP -->
+  <div id="hmTooltip" class="hm-tooltip" role="tooltip"></div>
 
   <!-- LEGAL / PRIVACY MODAL -->
   <div id="infoModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle" onclick="if(event.target===this) closeModal()">
@@ -3116,6 +3244,8 @@
       }
       if (currentView === 'home' && !marketHubLoaded) {
         loadMarketHub(false);
+      } else if (currentView === 'home' && heatmapData) {
+        setTimeout(renderMarketHeatmap, 30);
       }
       if (currentView === 'screener' && chartBars.length) {
         setTimeout(drawChart, 40);
@@ -3151,7 +3281,7 @@
       marketHubLoaded = true;
       loadMarketNews(force);
       loadMarketCalendar(force);
-      loadSectorPulse(force);
+      loadMarketHeatmap(force);
     }
 
     function refreshMarketHub() {
@@ -3374,38 +3504,232 @@
       }
     }
 
-    function loadSectorPulse(force) {
-      const grid = document.getElementById('sectorGrid');
-      fetch('/api/market/sectors' + (force ? '?refresh=1' : ''))
+    /* FINVIZ-STYLE SQUARIFIED TREEMAP HEATMAP */
+    let heatmapData = null;
+
+    function finvizColor(pct) {
+      const p = Math.max(-3.0, Math.min(3.0, Number(pct) || 0));
+      const stops = [
+        [-3.0, [246, 53, 56]],
+        [-2.0, [191, 64, 69]],
+        [-1.0, [139, 68, 78]],
+        [ 0.0, [65, 69, 84]],
+        [ 1.0, [53, 118, 78]],
+        [ 2.0, [47, 158, 79]],
+        [ 3.0, [48, 204, 90]],
+      ];
+      for (let i = 0; i < stops.length - 1; i++) {
+        const [v0, c0] = stops[i];
+        const [v1, c1] = stops[i + 1];
+        if (p >= v0 && p <= v1) {
+          const t = (p - v0) / (v1 - v0);
+          const r = Math.round(c0[0] + (c1[0] - c0[0]) * t);
+          const g = Math.round(c0[1] + (c1[1] - c0[1]) * t);
+          const b = Math.round(c0[2] + (c1[2] - c0[2]) * t);
+          return `rgb(${r},${g},${b})`;
+        }
+      }
+      return 'rgb(65,69,84)';
+    }
+
+    function finvizHeaderColor(avgPct) {
+      if (avgPct >= 0.35) return '#2d533c';
+      if (avgPct <= -0.35) return '#663034';
+      return '#363c4b';
+    }
+
+    function squarifyLayout(items, x, y, w, h) {
+      if (!items.length || w <= 0 || h <= 0) return [];
+      const totalVal = items.reduce((s, it) => s + Math.max(0.0001, it._val), 0);
+      if (totalVal <= 0) return [];
+      const area = w * h;
+      const scaled = items.map(it => ({ ...it, _a: (Math.max(0.0001, it._val) / totalVal) * area }));
+      const results = [];
+
+      function worstRatio(row, side) {
+        if (!row.length || side <= 0) return Infinity;
+        let sum = 0, maxA = 0, minA = Infinity;
+        for (const r of row) {
+          sum += r._a;
+          if (r._a > maxA) maxA = r._a;
+          if (r._a < minA) minA = r._a;
+        }
+        const s2 = side * side;
+        const sum2 = sum * sum;
+        return Math.max((s2 * maxA) / sum2, sum2 / (s2 * minA));
+      }
+
+      let rx = x, ry = y, rw = w, rh = h;
+      let idx = 0;
+      while (idx < scaled.length) {
+        const horizontal = rw >= rh;
+        const shortSide = horizontal ? rh : rw;
+        const row = [scaled[idx++]];
+        while (idx < scaled.length) {
+          const cand = [...row, scaled[idx]];
+          if (worstRatio(cand, shortSide) <= worstRatio(row, shortSide)) {
+            row.push(scaled[idx++]);
+          } else {
+            break;
+          }
+        }
+        const rowSum = row.reduce((s, r) => s + r._a, 0);
+        if (horizontal) {
+          const colW = shortSide > 0 ? rowSum / shortSide : 0;
+          let cy = ry;
+          for (const r of row) {
+            const tileH = colW > 0 ? r._a / colW : 0;
+            results.push({ item: r, x: rx, y: cy, w: colW, h: tileH });
+            cy += tileH;
+          }
+          rx += colW;
+          rw = Math.max(0, rw - colW);
+        } else {
+          const rowH = shortSide > 0 ? rowSum / shortSide : 0;
+          let cx = rx;
+          for (const r of row) {
+            const tileW = rowH > 0 ? r._a / rowH : 0;
+            results.push({ item: r, x: cx, y: ry, w: tileW, h: rowH });
+            cx += tileW;
+          }
+          ry += rowH;
+          rh = Math.max(0, rh - rowH);
+        }
+      }
+      return results;
+    }
+
+    function showHmTooltip(e, sym, name, secZh, price, pct, mcapB) {
+      const tt = document.getElementById('hmTooltip');
+      if (!tt) return;
+      const sign = pct > 0 ? '+' : '';
+      const pctCol = pct > 0 ? '#4ade80' : (pct < 0 ? '#f87171' : '#cbd5e1');
+      tt.innerHTML = `
+        <div class="hm-tt-top">
+          <span class="hm-tt-sym">${escapeHtml(sym)}</span>
+          <span class="hm-tt-pct" style="color:${pctCol}">${sign}${Number(pct).toFixed(2)}%</span>
+        </div>
+        <div class="hm-tt-name">${escapeHtml(name)}</div>
+        <div class="hm-tt-meta">
+          <span>$${Number(price).toFixed(2)}</span>
+          <span>市值 ${fmtMcap(mcapB, 1)}</span>
+          <span>${escapeHtml(secZh)}</span>
+        </div>`;
+      tt.classList.add('show');
+      moveHmTooltip(e);
+    }
+
+    function moveHmTooltip(e) {
+      const tt = document.getElementById('hmTooltip');
+      if (!tt || !tt.classList.contains('show')) return;
+      const pad = 14;
+      let left = e.clientX + pad;
+      let top = e.clientY + pad;
+      const rect = tt.getBoundingClientRect();
+      if (left + rect.width > window.innerWidth - 10) left = e.clientX - rect.width - pad;
+      if (top + rect.height > window.innerHeight - 10) top = e.clientY - rect.height - pad;
+      tt.style.left = Math.max(8, left) + 'px';
+      tt.style.top = Math.max(8, top) + 'px';
+    }
+
+    function hideHmTooltip() {
+      const tt = document.getElementById('hmTooltip');
+      if (tt) tt.classList.remove('show');
+    }
+
+    function renderMarketHeatmap() {
+      const stage = document.getElementById('heatmapStage');
+      if (!stage || !heatmapData) return;
+      const sectors = heatmapData.sectors || [];
+      if (!sectors.length) {
+        stage.innerHTML = '<div class="empty-state" style="color:#9aa4b5; padding-top:180px;">暫時無法載入熱力圖數據，請點擊刷新重試。</div>';
+        return;
+      }
+      const W = stage.clientWidth;
+      const H = stage.clientHeight;
+      if (W < 80 || H < 80) return;
+
+      // Slightly dampen extreme sector ratio (pow 0.88) so smaller sectors remain legible like Finviz
+      const secItems = sectors.map(s => ({ ...s, _val: Math.pow(Math.max(10, s.total_mcap_b), 0.88) }));
+      const secRects = squarifyLayout(secItems, 0, 0, W, H);
+      const HDR_H = 19;
+
+      const htmlParts = [];
+      for (const sr of secRects) {
+        const sec = sr.item;
+        const innerW = Math.max(0, sr.w - 3);
+        const innerH = Math.max(0, sr.h - HDR_H - 3);
+        const hdrBg = finvizHeaderColor(sec.avg_pct);
+        const secSign = sec.avg_pct > 0 ? '+' : '';
+        const hdrLabel = sr.w >= 145
+          ? `${escapeHtml(sec.label_en)} <span style="opacity:0.78; font-weight:600; font-size:9.5px;">${escapeHtml(sec.label_zh)}</span>`
+          : escapeHtml(sec.label_en);
+
+        const stockItems = (sec.stocks || []).map(st => ({ ...st, _val: Math.pow(Math.max(1, st.mcap_b), 0.92) }));
+        const tileRects = squarifyLayout(stockItems, 0, HDR_H, innerW, innerH);
+
+        const tilesHtml = tileRects.map(tr => {
+          const st = tr.item;
+          const bg = finvizColor(st.pct);
+          const sign = st.pct > 0 ? '+' : '';
+          const pctTxt = `${sign}${st.pct.toFixed(2)}%`;
+          let inner = '';
+          if (tr.w >= 76 && tr.h >= 48) {
+            const symFs = Math.min(24, Math.max(12, Math.round(Math.min(tr.w / 4.2, tr.h / 2.6))));
+            const pctFs = Math.min(13, Math.max(10, Math.round(symFs * 0.62)));
+            inner = `<span class="hm-sym" style="font-size:${symFs}px;">${escapeHtml(st.symbol)}</span><span class="hm-pct" style="font-size:${pctFs}px;">${pctTxt}</span>`;
+          } else if (tr.w >= 44 && tr.h >= 30) {
+            const symFs = Math.min(12.5, Math.max(9.5, Math.round(tr.w / 4.6)));
+            inner = `<span class="hm-sym" style="font-size:${symFs}px;">${escapeHtml(st.symbol)}</span><span class="hm-pct" style="font-size:9px;">${pctTxt}</span>`;
+          } else if (tr.w >= 26 && tr.h >= 16) {
+            inner = `<span class="hm-sym" style="font-size:8.5px;">${escapeHtml(st.symbol)}</span>`;
+          }
+          const safeName = escapeHtml(st.name).replace(/'/g, '&#39;');
+          const safeSecZh = escapeHtml(sec.label_zh).replace(/'/g, '&#39;');
+          return `<button class="hm-tile" type="button" style="left:${tr.x.toFixed(2)}px; top:${tr.y.toFixed(2)}px; width:${tr.w.toFixed(2)}px; height:${tr.h.toFixed(2)}px; background:${bg};" onclick="hideHmTooltip(); jumpToStock('${escapeHtml(st.symbol)}')" onmouseenter="showHmTooltip(event,'${escapeHtml(st.symbol)}','${safeName}','${safeSecZh}',${st.price},${st.pct},${st.mcap_b})" onmousemove="moveHmTooltip(event)" onmouseleave="hideHmTooltip()">${inner}</button>`;
+        }).join('');
+
+        htmlParts.push(`
+          <div class="hm-sector" style="left:${sr.x.toFixed(2)}px; top:${sr.y.toFixed(2)}px; width:${sr.w.toFixed(2)}px; height:${sr.h.toFixed(2)}px;">
+            <button class="hm-sec-hdr" type="button" style="background:${hdrBg};" title="點擊前往篩選器檢視 ${escapeHtml(sec.label_zh)}（加權 ${secSign}${sec.avg_pct.toFixed(2)}%）" onclick="jumpToSector('${escapeHtml(sec.key)}')">
+              <span>${hdrLabel}</span>
+            </button>
+            ${tilesHtml}
+          </div>`);
+      }
+      stage.innerHTML = htmlParts.join('');
+    }
+
+    function loadMarketHeatmap(force) {
+      const stage = document.getElementById('heatmapStage');
+      if (force && stage) {
+        stage.innerHTML = '<div class="empty-state" style="color:#9aa4b5; padding-top:180px;">正在刷新美股權重熱力圖…</div>';
+      }
+      fetch('/api/market/heatmap' + (force ? '?refresh=1' : ''))
         .then(r => r.json())
         .then(data => {
-          const list = data.sectors || [];
-          const upd = document.getElementById('sectorUpdatedTxt');
-          if (upd && data.updated_hkt) upd.textContent = `點擊板塊可直接跳轉至篩選器並套用過濾 · 更新：${data.updated_hkt}`;
-          if (!list.length) {
-            grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">暫時無法載入板塊數據。</div>';
-            return;
+          heatmapData = data;
+          const upd = document.getElementById('heatmapUpdatedTxt');
+          if (upd && data.updated_hkt) {
+            upd.textContent = `點擊任何股票方塊即刻診斷；點擊板塊標題直接篩選該板塊 · 更新：${data.updated_hkt}`;
           }
-          grid.innerHTML = list.map(s => {
-            const cls1 = s.chg_1d > 0 ? 'text-up' : (s.chg_1d < 0 ? 'text-down' : '');
-            const cls5 = s.chg_5d > 0 ? 'text-up' : (s.chg_5d < 0 ? 'text-down' : '');
-            const s1 = (s.chg_1d > 0 ? '+' : '') + s.chg_1d.toFixed(2) + '%';
-            const s5 = (s.chg_5d > 0 ? '+' : '') + s.chg_5d.toFixed(2) + '%';
-            return `
-              <button class="sector-tile" type="button" onclick="jumpToSector('${escapeHtml(s.sector)}')">
-                <div class="sector-top">
-                  <span class="sector-zh">${escapeHtml(s.zh)}</span>
-                  <span class="sector-etf">${escapeHtml(s.symbol)}</span>
-                </div>
-                <div class="sector-chg ${cls1}">${s1}</div>
-                <div class="sector-sub">近 5 日：<span class="${cls5}">${s5}</span></div>
-              </button>`;
-          }).join('');
+          const cnt = document.getElementById('heatmapCountTxt');
+          if (cnt && data.stock_count) {
+            cnt.textContent = `共繪製 ${data.stock_count} 隻美國主板權重股（涵蓋 11 大板塊 · 依市值面積比例縮放）`;
+          }
+          renderMarketHeatmap();
         })
         .catch(() => {
-          grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">暫時無法載入板塊數據。</div>';
+          if (stage) stage.innerHTML = '<div class="empty-state" style="color:#9aa4b5; padding-top:180px;">暫時無法載入熱力圖，請稍後點擊刷新。</div>';
         });
     }
+
+    let hmResizeTimer = null;
+    window.addEventListener('resize', () => {
+      if (currentView !== 'home' || !heatmapData) return;
+      clearTimeout(hmResizeTimer);
+      hmResizeTimer = setTimeout(renderMarketHeatmap, 120);
+    });
 
     updateThemeUi();
     loadMarketIndices();
