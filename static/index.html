@@ -909,6 +909,22 @@
       font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 12.5px; color: var(--accent);
     }
     .cal-sym-btn:hover { text-decoration: underline; }
+    .ff-next-banner {
+      padding: 10px 14px; background: var(--down-bg); border-bottom: 1px solid var(--down-border);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 12px; color: var(--ink);
+    }
+    .ff-red-sq {
+      display: inline-block; width: 10px; height: 10px; border-radius: 2px;
+      background: #d93025; flex-shrink: 0; vertical-align: middle;
+    }
+    .ff-date-row td {
+      background: var(--table-head); color: var(--ink); font-weight: 700;
+      font-size: 11.5px; padding: 6px 10px; border-bottom: 1px solid var(--border);
+    }
+    .ff-past { opacity: 0.58; }
+    .ff-ev-zh { font-weight: 600; color: var(--ink); font-size: 12.5px; }
+    .ff-ev-en { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; }
 
     .sector-grid {
       display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
@@ -1080,7 +1096,7 @@
             </div>
           </section>
 
-          <!-- RIGHT: US ECONOMIC & EARNINGS CALENDAR -->
+          <!-- RIGHT: US RED HIGH-IMPACT & EARNINGS CALENDAR -->
           <section class="sheet" style="margin-bottom:0; overflow:hidden;" aria-label="美股重要事件與財報日曆">
             <div class="panel-head">
               <div>
@@ -1088,25 +1104,23 @@
                 <span id="calUpdatedTxt" class="panel-meta">正在載入本週重要時間表…</span>
               </div>
               <div class="seg-tabs" role="tablist">
-                <button id="calTabEcon" class="seg-tab active" type="button" onclick="setCalMode('economic')">宏觀經濟 (US)</button>
+                <button id="calTabEcon" class="seg-tab active" type="button" onclick="setCalMode('economic')">美國紅色重要事件</button>
                 <button id="calTabEarn" class="seg-tab" type="button" onclick="setCalMode('earnings')">本週重點財報</button>
               </div>
             </div>
 
-            <div class="cal-controls">
+            <div id="calControlsBar" class="cal-controls" style="display:none;">
               <div id="calDaysBar" class="cal-days"></div>
-              <label id="calHighOnlyWrap" class="cal-check">
-                <input id="calHighOnly" type="checkbox" onchange="renderCalendar()" />
-                <span>只看高影響</span>
-              </label>
             </div>
 
+            <div id="ffNextBanner" class="ff-next-banner" style="display:none;"></div>
+
             <div id="calBody" class="cal-table-wrap">
-              <div class="empty-state">正在載入美國經濟與財報日曆…</div>
+              <div class="empty-state">正在載入 ForexFactory 美國紅色高影響事件…</div>
             </div>
 
             <div class="panel-foot">
-              <span class="panel-meta">數據來源：NASDAQ 官方日曆 · 已自動換算香港／台北時間（HKT）</span>
+              <span id="calSourceFoot" class="panel-meta">來源：<a href="https://www.forexfactory.com/calendar" target="_blank" rel="noopener" style="color:var(--accent); text-decoration:none; font-weight:600;">ForexFactory</a>（僅顯示 USD 紅色高影響事件）· 已換算香港／台北時間（HKT）</span>
             </div>
           </section>
         </div>
@@ -3219,7 +3233,6 @@
       calMode = mode;
       document.getElementById('calTabEcon').classList.toggle('active', mode === 'economic');
       document.getElementById('calTabEarn').classList.toggle('active', mode === 'earnings');
-      document.getElementById('calHighOnlyWrap').style.display = mode === 'economic' ? 'inline-flex' : 'none';
       renderCalendar();
     }
 
@@ -3228,44 +3241,102 @@
       renderCalendar();
     }
 
+    function fmtCountdown(sec) {
+      if (sec <= 0) return '即將公佈';
+      const d = Math.floor(sec / 86400);
+      const h = Math.floor((sec % 86400) / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      if (d > 0) return `${d} 天 ${h} 小時`;
+      if (h > 0) return `${h} 小時 ${m} 分`;
+      return `${m} 分鐘`;
+    }
+
     function renderCalendar() {
+      const ctrlBar = document.getElementById('calControlsBar');
       const daysBar = document.getElementById('calDaysBar');
+      const nextBanner = document.getElementById('ffNextBanner');
       const bodyEl = document.getElementById('calBody');
+      const srcFoot = document.getElementById('calSourceFoot');
       if (!marketCalData) return;
-      const days = marketCalData.days || [];
-      daysBar.innerHTML = days.map(d =>
-        `<button class="cal-day-btn ${d.date === calSelectedDate ? 'active' : ''}" type="button" onclick="selectCalDate('${d.date}')">${escapeHtml(d.label)}</button>`
-      ).join('');
 
       if (calMode === 'economic') {
-        let rows = ((marketCalData.economic || {})[calSelectedDate]) || [];
-        const highOnly = document.getElementById('calHighOnly').checked;
-        if (highOnly) rows = rows.filter(r => r.impact === 'high');
-        if (!rows.length) {
-          bodyEl.innerHTML = `<div class="empty-state">${highOnly ? '當日未列高影響美國宏觀數據（取消勾選「只看高影響」檢視全部）。' : '當日暫無美國宏觀經濟排程。'}</div>`;
+        ctrlBar.style.display = 'none';
+        srcFoot.innerHTML = '來源：<a href="https://www.forexfactory.com/calendar" target="_blank" rel="noopener" style="color:var(--accent); text-decoration:none; font-weight:600;">ForexFactory</a>（僅顯示 USD 紅色高影響事件）· 已換算香港／台北時間（HKT）';
+        const events = marketCalData.ff_usd_high || [];
+        if (!events.length) {
+          nextBanner.style.display = 'none';
+          bodyEl.innerHTML = '<div class="empty-state">本週暫無 USD 紅色高影響重要事件。</div>';
           return;
         }
+        const nowSec = Date.now() / 1000;
+        const nextEv = events.find(e => e.ts > nowSec);
+        if (nextEv) {
+          nextBanner.style.display = 'flex';
+          const label = nextEv.event_zh || nextEv.event;
+          nextBanner.innerHTML = `
+            <span style="display:inline-flex; align-items:center; gap:7px; font-weight:600;">
+              <span class="ff-red-sq"></span>
+              <span>下個重點：${escapeHtml(label)}</span>
+            </span>
+            <span class="mono text-down" style="font-weight:700;">${escapeHtml(nextEv.day_label_hkt)} ${escapeHtml(nextEv.time_hkt)} HKT（倒數 ${fmtCountdown(nextEv.ts - nowSec)}）</span>
+          `;
+        } else {
+          nextBanner.style.display = 'flex';
+          nextBanner.innerHTML = `<span style="font-weight:600; color:var(--ink-2);">本週全部 USD 紅色高影響事件均已公佈完畢</span>`;
+        }
+
+        let lastDate = '';
+        const rowsHtml = events.map(ev => {
+          let groupRow = '';
+          if (ev.date_hkt !== lastDate) {
+            lastDate = ev.date_hkt;
+            groupRow = `<tr class="ff-date-row"><td colspan="4">${escapeHtml(ev.day_label_hkt)}（香港／台北時間 HKT）</td></tr>`;
+          }
+          const isPast = ev.ts <= nowSec;
+          const titleHtml = ev.event_zh
+            ? `<span class="ff-ev-zh">${escapeHtml(ev.event_zh)}</span><span class="ff-ev-en">${escapeHtml(ev.event)}</span>`
+            : `<span class="ff-ev-zh">${escapeHtml(ev.event)}</span>`;
+          return groupRow + `
+            <tr class="${isPast ? 'ff-past' : ''}">
+              <td class="cal-time">
+                ${escapeHtml(ev.time_hkt)}
+                <span class="cal-time-sub">${escapeHtml(ev.time_et)}</span>
+              </td>
+              <td>
+                <div style="display:flex; align-items:flex-start; gap:8px;">
+                  <span class="ff-red-sq" style="margin-top:4px;" title="高影響（紅色）"></span>
+                  <div>
+                    ${titleHtml}
+                    ${isPast ? '<span class="badge b-gray" style="margin-top:3px;">已公佈</span>' : ''}
+                  </div>
+                </div>
+              </td>
+              <td class="mono" style="font-weight:600;">${escapeHtml(ev.forecast)}</td>
+              <td class="mono" style="color:var(--muted);">${escapeHtml(ev.previous)}</td>
+            </tr>`;
+        }).join('');
+
         bodyEl.innerHTML = `
           <table class="cal-table">
-            <thead><tr><th style="width:90px;">時間 (HKT)</th><th>美國經濟事件</th><th style="width:66px;">實際</th><th style="width:66px;">預期</th><th style="width:66px;">前值</th></tr></thead>
-            <tbody>
-              ${rows.map(r => `
-                <tr>
-                  <td class="cal-time">${escapeHtml(r.time_hkt)}<span class="cal-time-sub">${escapeHtml(r.time_et)}</span></td>
-                  <td>
-                    <div style="font-weight:${r.impact === 'high' ? '600' : '500'}; color:var(--ink);">
-                      ${r.impact === 'high' ? '<span class="badge b-red" style="margin-right:5px;">高影響</span>' : ''}
-                      ${escapeHtml(r.event)}
-                    </div>
-                  </td>
-                  <td class="mono" style="font-weight:600;">${escapeHtml(r.actual)}</td>
-                  <td class="mono" style="color:var(--muted);">${escapeHtml(r.consensus)}</td>
-                  <td class="mono" style="color:var(--muted);">${escapeHtml(r.previous)}</td>
-                </tr>
-              `).join('')}
-            </tbody>
+            <thead>
+              <tr>
+                <th style="width:94px;">時間 (HKT)</th>
+                <th>美國紅色重要事件（USD）</th>
+                <th style="width:68px;">預期</th>
+                <th style="width:68px;">前值</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
           </table>`;
       } else {
+        nextBanner.style.display = 'none';
+        ctrlBar.style.display = 'flex';
+        srcFoot.textContent = '數據來源：NASDAQ 官方財報日曆 · 點擊股票代號可直接進行即時診斷';
+        const days = marketCalData.days || [];
+        daysBar.innerHTML = days.map(d =>
+          `<button class="cal-day-btn ${d.date === calSelectedDate ? 'active' : ''}" type="button" onclick="selectCalDate('${d.date}')">${escapeHtml(d.label)}</button>`
+        ).join('');
+
         const rows = ((marketCalData.earnings || {})[calSelectedDate]) || [];
         if (!rows.length) {
           bodyEl.innerHTML = '<div class="empty-state">當日暫無公開美股財報排程。</div>';

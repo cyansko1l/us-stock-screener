@@ -13,6 +13,8 @@ from __future__ import annotations
 import datetime as dt
 import email.utils
 import html as html_lib
+import json
+import os
 import re
 import threading
 import time
@@ -22,6 +24,51 @@ from typing import Any
 
 import requests
 import yfinance as yf
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+FF_DISK_CACHE = os.path.join(BASE_DIR, "ff_calendar_cache.json")
+FF_WEEK_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
+
+FF_ZH_TITLES: list[tuple[str, str]] = [
+    ("federal funds rate", "美國聯準會利率決議"),
+    ("fomc economic projections", "FOMC 經濟預測摘要（點陣圖）"),
+    ("fomc statement", "FOMC 利率政策聲明"),
+    ("fomc press conference", "聯準會主席新聞發佈會"),
+    ("fomc meeting minutes", "FOMC 會議紀要"),
+    ("fed chair powell", "聯準會主席鮑威爾講話"),
+    ("core cpi m/m", "美國核心 CPI 月率"),
+    ("core cpi y/y", "美國核心 CPI 年率"),
+    ("cpi m/m", "美國 CPI 消費者物價月率"),
+    ("cpi y/y", "美國 CPI 消費者物價年率"),
+    ("core pce price index m/m", "美國核心 PCE 物價指數月率"),
+    ("core pce price index y/y", "美國核心 PCE 物價指數年率"),
+    ("pce price index", "美國 PCE 物價指數"),
+    ("core ppi m/m", "美國核心 PPI 生產者物價月率"),
+    ("ppi m/m", "美國 PPI 生產者物價月率"),
+    ("non-farm employment change", "美國非農就業人數變動（NFP）"),
+    ("unemployment rate", "美國失業率"),
+    ("average hourly earnings", "美國平均時薪"),
+    ("unemployment claims", "美國初領失業金人數"),
+    ("adp non-farm employment change", "美國 ADP 小非農就業人數"),
+    ("jolts job openings", "美國 JOLTS 職位空缺數"),
+    ("advance gdp", "美國 GDP 初值"),
+    ("prelim gdp", "美國 GDP 修正值"),
+    ("final gdp", "美國 GDP 終值"),
+    ("core retail sales m/m", "美國核心零售銷售月率"),
+    ("retail sales m/m", "美國零售銷售月率"),
+    ("ism manufacturing pmi", "美國 ISM 製造業 PMI"),
+    ("ism services pmi", "美國 ISM 服務業 PMI"),
+    ("flash manufacturing pmi", "美國標普製造業 PMI 初值"),
+    ("flash services pmi", "美國標普服務業 PMI 初值"),
+    ("cb consumer confidence", "美國諮商會消費者信心指數"),
+    ("prelim uom consumer sentiment", "密歇根大學消費者信心指數初值"),
+    ("revised uom consumer sentiment", "密歇根大學消費者信心指數終值"),
+    ("core durable goods orders", "美國核心耐用品訂單"),
+    ("durable goods orders", "美國耐用品訂單"),
+    ("empire state manufacturing", "紐約聯儲製造業指數"),
+    ("philly fed manufacturing", "費城聯儲製造業指數"),
+    ("employment cost index", "美國就業成本指數"),
+]
 
 HTTP_HEADERS = {
     "User-Agent": (
@@ -360,6 +407,101 @@ def _upcoming_weekdays(count: int = 5) -> list[str]:
     return dates
 
 
+def _translate_ff_title(title: str) -> str:
+    low = (title or "").strip().lower()
+    for pat, zh in FF_ZH_TITLES:
+        if pat in low:
+            return zh
+    return ""
+
+
+def _parse_ff_events(raw_list: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    weekday_zh = ["週一", "週二", "週三", "週四", "週五", "週六", "週日"]
+    out: list[dict[str, Any]] = []
+    for row in raw_list:
+        country = (row.get("country") or "").strip().upper()
+        impact = (row.get("impact") or "").strip().lower()
+        if country != "USD" or impact != "high":
+            continue
+        title = _clean_text(row.get("title"))
+        raw_date = (row.get("date") or "").strip()
+        if not title or not raw_date:
+            continue
+        try:
+            dt_obj = dt.datetime.fromisoformat(raw_date)
+            if dt_obj.tzinfo is None:
+                dt_obj = dt_obj.replace(tzinfo=TZ_ET)
+            dt_hkt = dt_obj.astimezone(TZ_HKT)
+            dt_et = dt_obj.astimezone(TZ_ET)
+            ts = dt_obj.timestamp()
+            date_hkt = dt_hkt.strftime("%Y-%m-%d")
+            day_label_hkt = f"{dt_hkt.strftime('%m-%d')}（{weekday_zh[dt_hkt.weekday()]}）"
+            time_hkt = dt_hkt.strftime("%H:%M")
+            time_et = dt_et.strftime("%m-%d %H:%M ET")
+        except Exception:
+            continue
+
+        out.append(
+            {
+                "ts": ts,
+                "date_hkt": date_hkt,
+                "day_label_hkt": day_label_hkt,
+                "time_hkt": time_hkt,
+                "time_et": time_et,
+                "event": title,
+                "event_zh": _translate_ff_title(title),
+                "impact": "high",
+                "country": "USD",
+                "forecast": _clean_text(row.get("forecast")) or "—",
+                "previous": _clean_text(row.get("previous")) or "—",
+            }
+        )
+    out.sort(key=lambda x: x["ts"])
+    return out
+
+
+def _fetch_forexfactory_usd_high(force_refresh: bool = False) -> tuple[list[dict[str, Any]], str]:
+    """Fetch official ForexFactory (Faireconomy) weekly feed with polite rate-limit protection + disk fallback."""
+    now = time.time()
+    cached_disk: dict[str, Any] = {}
+    if os.path.exists(FF_DISK_CACHE):
+        try:
+            with open(FF_DISK_CACHE, "r", encoding="utf-8") as f:
+                cached_disk = json.load(f)
+        except Exception:
+            cached_disk = {}
+
+    # Faireconomy allows ~2 requests per 5 min; enforce at least 10-min cooldown even on force_refresh
+    disk_ts = float(cached_disk.get("ts") or 0.0)
+    min_age = 600 if force_refresh else 1800
+    if cached_disk.get("events") is not None and (now - disk_ts) < min_age:
+        return cached_disk["events"], "ForexFactory (USD 紅色高影響)"
+
+    try:
+        r = requests.get(
+            FF_WEEK_URL,
+            headers={"User-Agent": "USStockScan/1.0", "Accept": "application/json"},
+            timeout=10,
+        )
+        if r.ok:
+            raw_list = r.json()
+            if isinstance(raw_list, list):
+                events = _parse_ff_events(raw_list)
+                try:
+                    with open(FF_DISK_CACHE, "w", encoding="utf-8") as f:
+                        json.dump({"ts": now, "events": events}, f, ensure_ascii=False)
+                except Exception:
+                    pass
+                return events, "ForexFactory (USD 紅色高影響)"
+    except Exception as e:
+        print(f"[market_hub] ForexFactory feed error: {e}")
+
+    # Fallback to disk cache if rate-limited or transient failure
+    if cached_disk.get("events") is not None:
+        return cached_disk["events"], "ForexFactory (USD 紅色高影響 · 快取)"
+    return [], "ForexFactory (暫時無法連線)"
+
+
 def get_market_calendar(force_refresh: bool = False) -> dict[str, Any]:
     now = time.time()
     with _cache_lock:
@@ -367,15 +509,12 @@ def get_market_calendar(force_refresh: bool = False) -> dict[str, Any]:
             return _cal_cache["data"]
 
     dates = _upcoming_weekdays(5)
-    econ_by_day: dict[str, list[dict[str, Any]]] = {}
     earn_by_day: dict[str, list[dict[str, Any]]] = {}
 
     with ThreadPoolExecutor(max_workers=6) as ex:
-        econ_futs = [ex.submit(_fetch_econ_day, d) for d in dates]
+        ff_fut = ex.submit(_fetch_forexfactory_usd_high, force_refresh)
         earn_futs = [ex.submit(_fetch_earnings_day, d) for d in dates]
-        for fut in econ_futs:
-            d, rows = fut.result()
-            econ_by_day[d] = rows
+        ff_events, ff_source = ff_fut.result()
         for fut in earn_futs:
             d, rows = fut.result()
             earn_by_day[d] = rows
@@ -388,8 +527,9 @@ def get_market_calendar(force_refresh: bool = False) -> dict[str, Any]:
 
     payload = {
         "updated_hkt": dt.datetime.now(TZ_HKT).strftime("%Y-%m-%d %H:%M HKT"),
+        "ff_source": ff_source,
+        "ff_usd_high": ff_events,
         "days": day_meta,
-        "economic": econ_by_day,
         "earnings": earn_by_day,
     }
     with _cache_lock:
