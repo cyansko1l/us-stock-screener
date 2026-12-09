@@ -27,7 +27,63 @@ import yfinance as yf
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 FF_DISK_CACHE = os.path.join(BASE_DIR, "ff_calendar_cache.json")
-FF_WEEK_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
+FF_WEEK_JSON_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
+FF_WEEK_XML_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.xml"
+
+# Strict allowlist matching ForexFactory Red-Folder USD High-Impact events (for cloud-safe NASDAQ fallback)
+NASDAQ_RED_ALLOW = (
+    ("fed interest rate decision", "美國聯準會利率決議"),
+    ("federal funds rate", "美國聯準會利率決議"),
+    ("fomc economic projections", "FOMC 經濟預測摘要（點陣圖）"),
+    ("fomc statement", "FOMC 利率政策聲明"),
+    ("fomc press conference", "聯準會主席新聞發佈會"),
+    ("fomc minutes", "FOMC 會議紀要"),
+    ("fomc meeting minutes", "FOMC 會議紀要"),
+    ("fed chair powell", "聯準會主席鮑威爾講話"),
+    ("core cpi", "美國核心 CPI 消費者物價指數"),
+    ("cpi", "美國 CPI 消費者物價指數"),
+    ("core pce price index", "美國核心 PCE 物價指數"),
+    ("pce price index", "美國 PCE 物價指數"),
+    ("core ppi", "美國核心 PPI 生產者物價指數"),
+    ("ppi", "美國 PPI 生產者物價指數"),
+    ("nonfarm payrolls", "美國非農就業人數（NFP）"),
+    ("non-farm payrolls", "美國非農就業人數（NFP）"),
+    ("unemployment rate", "美國失業率"),
+    ("average hourly earnings", "美國平均時薪"),
+    ("initial jobless claims", "美國初領失業金人數"),
+    ("adp nonfarm employment", "美國 ADP 小非農就業人數"),
+    ("jolts job openings", "美國 JOLTS 職位空缺數"),
+    ("gdp growth rate", "美國 GDP 季度增長率"),
+    ("advance gdp", "美國 GDP 初值"),
+    ("prelim gdp", "美國 GDP 修正值"),
+    ("final gdp", "美國 GDP 終值"),
+    ("core retail sales", "美國核心零售銷售"),
+    ("retail sales", "美國零售銷售"),
+    ("ism manufacturing pmi", "美國 ISM 製造業 PMI"),
+    ("ism non-manufacturing pmi", "美國 ISM 服務業 PMI"),
+    ("ism services pmi", "美國 ISM 服務業 PMI"),
+    ("cb consumer confidence", "美國諮商會消費者信心指數"),
+    ("michigan consumer sentiment", "密歇根大學消費者信心指數"),
+    ("core durable goods orders", "美國核心耐用品訂單"),
+    ("durable goods orders", "美國耐用品訂單"),
+)
+NASDAQ_RED_EXCLUDE = (
+    "index, n.s.a",
+    "index, s.a",
+    "core cpi index",
+    "cpi, n.s.a",
+    "cleveland",
+    "atlanta fed",
+    "weekly",
+    "4-week",
+    "continuing",
+    "ex food",
+    "ex energy",
+    "price index (yoy)" if False else "__never__",
+    "redbook",
+    "employment cost",
+    "projection -",
+)
 
 FF_ZH_TITLES: list[tuple[str, str]] = [
     ("federal funds rate", "美國聯準會利率決議"),
@@ -460,8 +516,165 @@ def _parse_ff_events(raw_list: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+def _parse_ff_xml(xml_bytes: bytes) -> list[dict[str, Any]]:
+    weekday_zh = ["週一", "週二", "週三", "週四", "週五", "週六", "週日"]
+    out: list[dict[str, Any]] = []
+    root = ET.fromstring(xml_bytes)
+    for ev in root.findall(".//event"):
+        country = (ev.findtext("country") or "").strip().upper()
+        impact = (ev.findtext("impact") or "").strip().lower()
+        if country != "USD" or impact != "high":
+            continue
+        title = _clean_text(ev.findtext("title"))
+        d_str = (ev.findtext("date") or "").strip()  # MM-DD-YYYY
+        t_str = (ev.findtext("time") or "").strip().lower()  # e.g. 2:00pm
+        if not title or not d_str:
+            continue
+        try:
+            d_obj = dt.datetime.strptime(d_str, "%m-%d-%Y").date()
+            if t_str and ("am" in t_str or "pm" in t_str):
+                t_obj = dt.datetime.strptime(t_str.upper(), "%I:%M%p").time()
+                # Faireconomy XML dates/times are in UTC/GMT
+                dt_utc = dt.datetime.combine(d_obj, t_obj, tzinfo=dt.timezone.utc)
+            else:
+                dt_utc = dt.datetime.combine(d_obj, dt.time(13, 30), tzinfo=dt.timezone.utc)
+            dt_hkt = dt_utc.astimezone(TZ_HKT)
+            dt_et = dt_utc.astimezone(TZ_ET)
+            out.append(
+                {
+                    "ts": dt_utc.timestamp(),
+                    "date_hkt": dt_hkt.strftime("%Y-%m-%d"),
+                    "day_label_hkt": f"{dt_hkt.strftime('%m-%d')}（{weekday_zh[dt_hkt.weekday()]}）",
+                    "time_hkt": dt_hkt.strftime("%H:%M"),
+                    "time_et": dt_et.strftime("%m-%d %H:%M ET"),
+                    "event": title,
+                    "event_zh": _translate_ff_title(title),
+                    "impact": "high",
+                    "country": "USD",
+                    "forecast": _clean_text(ev.findtext("forecast")) or "—",
+                    "previous": _clean_text(ev.findtext("previous")) or "—",
+                }
+            )
+        except Exception:
+            continue
+    out.sort(key=lambda x: x["ts"])
+    return out
+
+
+def _match_nasdaq_red(event_name: str) -> str | None:
+    low = (event_name or "").strip().lower()
+    if not low:
+        return None
+    for ex in NASDAQ_RED_EXCLUDE:
+        if ex in low:
+            return None
+    for pat, zh in NASDAQ_RED_ALLOW:
+        if low == pat or low.startswith(pat + " ") or low.startswith(pat + "(") or pat in low:
+            # Guard against substring false positives for short names 'cpi'/'ppi'/'gdp'
+            if pat in ("cpi", "ppi", "gdp") and low not in (
+                pat, f"{pat} m/m", f"{pat} y/y", f"{pat} (mom)", f"{pat} (yoy)",
+                f"core {pat}", f"core {pat} m/m", f"core {pat} y/y",
+            ):
+                continue
+            return zh
+    return None
+
+
+def _fetch_nasdaq_usd_red_week() -> list[dict[str, Any]]:
+    """
+    100% cloud-safe fallback using NASDAQ Official Economic Calendar filtered strictly
+    to ForexFactory-equivalent USD Red High-Impact events.
+    Note: NASDAQ's economicevents?date=YYYY-MM-DD endpoint is offset by +1 calendar day
+    (requesting D+1 returns US Eastern date D), and its 'gmt' column is US Eastern Time (ET).
+    """
+    weekday_zh = ["週一", "週二", "週三", "週四", "週五", "週六", "週日"]
+    today_et = dt.datetime.now(TZ_ET).date()
+    # Fetch Mon..Fri of the current US market week (or next week if Sat/Sun)
+    monday = today_et - dt.timedelta(days=today_et.weekday())
+    if today_et.weekday() >= 5:
+        monday += dt.timedelta(days=7)
+    week_et_dates = [monday + dt.timedelta(days=i) for i in range(5)]
+
+    def fetch_one(et_date: dt.date) -> list[dict[str, Any]]:
+        api_date = (et_date + dt.timedelta(days=1)).isoformat()
+        url = f"https://api.nasdaq.com/api/calendar/economicevents?date={api_date}"
+        found: list[dict[str, Any]] = []
+        try:
+            r = requests.get(url, headers=HTTP_HEADERS, timeout=9)
+            if not r.ok:
+                return []
+            rows = ((r.json().get("data") or {}).get("rows") or [])
+            for row in rows:
+                if (row.get("country") or "").strip().lower() != "united states":
+                    continue
+                name = _clean_text(row.get("eventName"))
+                zh = _match_nasdaq_red(name)
+                if not zh:
+                    continue
+                t_raw = (row.get("gmt") or "").strip()
+                if ":" not in t_raw:
+                    continue
+                try:
+                    hh, mm = map(int, t_raw.split(":")[:2])
+                    dt_et = dt.datetime(et_date.year, et_date.month, et_date.day, hh, mm, tzinfo=TZ_ET)
+                    dt_hkt = dt_et.astimezone(TZ_HKT)
+                except Exception:
+                    continue
+
+                cons = _clean_text(row.get("consensus")) or "—"
+                prev = _clean_text(row.get("previous")) or "—"
+                # Disambiguate NASDAQ's identical "Core CPI" / "CPI" rows into m/m vs y/y
+                display_en = name
+                display_zh = zh
+                low_n = name.lower()
+                if low_n in ("core cpi", "cpi", "core ppi", "ppi", "core pce price index", "pce price index"):
+                    sample_val = cons if cons != "—" else prev
+                    try:
+                        num = abs(float(sample_val.replace("%", "").strip()))
+                        if num >= 1.2:
+                            display_en = f"{name} y/y"
+                            display_zh = f"{zh}（年率）"
+                        else:
+                            display_en = f"{name} m/m"
+                            display_zh = f"{zh}（月率）"
+                    except Exception:
+                        pass
+
+                found.append(
+                    {
+                        "ts": dt_et.timestamp(),
+                        "date_hkt": dt_hkt.strftime("%Y-%m-%d"),
+                        "day_label_hkt": f"{dt_hkt.strftime('%m-%d')}（{weekday_zh[dt_hkt.weekday()]}）",
+                        "time_hkt": dt_hkt.strftime("%H:%M"),
+                        "time_et": dt_et.strftime("%m-%d %H:%M ET"),
+                        "event": display_en,
+                        "event_zh": display_zh,
+                        "impact": "high",
+                        "country": "USD",
+                        "forecast": cons,
+                        "previous": prev,
+                    }
+                )
+        except Exception:
+            return []
+        return found
+
+    all_events: list[dict[str, Any]] = []
+    with ThreadPoolExecutor(max_workers=5) as ex:
+        for res in ex.map(fetch_one, week_et_dates):
+            all_events.extend(res)
+
+    all_events.sort(key=lambda x: (x["ts"], x["event"]))
+    return all_events
+
+
 def _fetch_forexfactory_usd_high(force_refresh: bool = False) -> tuple[list[dict[str, Any]], str]:
-    """Fetch official ForexFactory (Faireconomy) weekly feed with polite rate-limit protection + disk fallback."""
+    """
+    Fetch ForexFactory USD Red High-Impact weekly calendar:
+      1. Try official Faireconomy JSON & XML weekly feeds (with polite rate-limit cooldown + disk cache)
+      2. If cloud IP is rate-limited (HTTP 429 on Render), seamlessly fall back to NASDAQ Official
+         Economic Calendar strictly filtered to the exact same USD Red High-Impact events!
+    """
     now = time.time()
     cached_disk: dict[str, Any] = {}
     if os.path.exists(FF_DISK_CACHE):
@@ -471,42 +684,67 @@ def _fetch_forexfactory_usd_high(force_refresh: bool = False) -> tuple[list[dict
         except Exception:
             cached_disk = {}
 
-    # Faireconomy allows ~2 requests per 5 min; enforce at least 10-min cooldown even on force_refresh
     disk_ts = float(cached_disk.get("ts") or 0.0)
     min_age = 600 if force_refresh else 1800
-    if cached_disk.get("events") is not None and (now - disk_ts) < min_age:
-        return cached_disk["events"], "ForexFactory (USD 紅色高影響)"
+    if cached_disk.get("events") and (now - disk_ts) < min_age:
+        return cached_disk["events"], cached_disk.get("source") or "ForexFactory (USD 紅色高影響)"
 
+    # Attempt 1: Faireconomy JSON
     try:
-        r = requests.get(
-            FF_WEEK_URL,
-            headers={"User-Agent": "USStockScan/1.0", "Accept": "application/json"},
-            timeout=10,
-        )
+        r = requests.get(FF_WEEK_JSON_URL, headers=HTTP_HEADERS, timeout=9)
         if r.ok:
             raw_list = r.json()
-            if isinstance(raw_list, list):
+            if isinstance(raw_list, list) and raw_list:
                 events = _parse_ff_events(raw_list)
+                src = "ForexFactory（USD 紅色高影響）"
                 try:
                     with open(FF_DISK_CACHE, "w", encoding="utf-8") as f:
-                        json.dump({"ts": now, "events": events}, f, ensure_ascii=False)
+                        json.dump({"ts": now, "source": src, "events": events}, f, ensure_ascii=False)
                 except Exception:
                     pass
-                return events, "ForexFactory (USD 紅色高影響)"
+                return events, src
     except Exception as e:
-        print(f"[market_hub] ForexFactory feed error: {e}")
+        print(f"[market_hub] ForexFactory JSON error: {e}")
 
-    # Fallback to disk cache if rate-limited or transient failure
-    if cached_disk.get("events") is not None:
-        return cached_disk["events"], "ForexFactory (USD 紅色高影響 · 快取)"
-    return [], "ForexFactory (暫時無法連線)"
+    # Attempt 2: Faireconomy XML mirror
+    try:
+        r = requests.get(FF_WEEK_XML_URL, headers=HTTP_HEADERS, timeout=9)
+        if r.ok and r.content:
+            events = _parse_ff_xml(r.content)
+            if events:
+                src = "ForexFactory（USD 紅色高影響）"
+                try:
+                    with open(FF_DISK_CACHE, "w", encoding="utf-8") as f:
+                        json.dump({"ts": now, "source": src, "events": events}, f, ensure_ascii=False)
+                except Exception:
+                    pass
+                return events, src
+    except Exception as e:
+        print(f"[market_hub] ForexFactory XML error: {e}")
+
+    # Attempt 3: Cloud-safe NASDAQ Official Economic Calendar (strict USD Red-Folder filter)
+    nasdaq_red = _fetch_nasdaq_usd_red_week()
+    if nasdaq_red:
+        src = "NASDAQ 官方經濟日曆（對標 ForexFactory USD 紅色高影響）"
+        try:
+            with open(FF_DISK_CACHE, "w", encoding="utf-8") as f:
+                json.dump({"ts": now, "source": src, "events": nasdaq_red}, f, ensure_ascii=False)
+        except Exception:
+            pass
+        return nasdaq_red, src
+
+    if cached_disk.get("events"):
+        return cached_disk["events"], cached_disk.get("source") or "ForexFactory（快取）"
+    return [], "暫時無法連線"
 
 
 def get_market_calendar(force_refresh: bool = False) -> dict[str, Any]:
     now = time.time()
     with _cache_lock:
-        if not force_refresh and _cal_cache["data"] and (now - _cal_cache["ts"] < 1800):
-            return _cal_cache["data"]
+        if not force_refresh and _cal_cache["data"]:
+            ttl = 1800 if _cal_cache["data"].get("ff_usd_high") else 60
+            if (now - _cal_cache["ts"]) < ttl:
+                return _cal_cache["data"]
 
     dates = _upcoming_weekdays(5)
     earn_by_day: dict[str, list[dict[str, Any]]] = {}
