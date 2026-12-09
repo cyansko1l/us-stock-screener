@@ -15,6 +15,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+from market_hub import get_market_calendar, get_market_news, get_sector_pulse
 from pages import PAGES, render_page
 from screener_engine import SECTORS, ScreenerManager
 from sec_options import SecOptionsAnalyzer
@@ -132,7 +133,7 @@ class ScreenerHTTPHandler(BaseHTTPRequestHandler):
             self.send_error(HTTPStatus.NOT_FOUND, "ads.txt not configured")
             return
 
-        if path in ("/", "/index.html"):
+        if path in ("/", "/index.html", "/screener"):
             filepath = os.path.join(STATIC_DIR, "index.html")
             if not os.path.isfile(filepath):
                 self.send_error(HTTPStatus.NOT_FOUND, "File not found")
@@ -205,6 +206,30 @@ class ScreenerHTTPHandler(BaseHTTPRequestHandler):
                 self._send_json({"indices": MANAGER.get_market_indices()})
             except Exception as e:
                 self._send_json({"indices": [], "error": str(e)})
+            return
+
+        if path == "/api/market/news":
+            force = qs.get("refresh", ["0"])[0] in ("1", "true", "yes")
+            try:
+                self._send_json(get_market_news(force_refresh=force))
+            except Exception as e:
+                self._send_json({"zh": [], "en": [], "error": str(e)}, status=500)
+            return
+
+        if path == "/api/market/calendar":
+            force = qs.get("refresh", ["0"])[0] in ("1", "true", "yes")
+            try:
+                self._send_json(get_market_calendar(force_refresh=force))
+            except Exception as e:
+                self._send_json({"days": [], "economic": {}, "earnings": {}, "error": str(e)}, status=500)
+            return
+
+        if path == "/api/market/sectors":
+            force = qs.get("refresh", ["0"])[0] in ("1", "true", "yes")
+            try:
+                self._send_json(get_sector_pulse(force_refresh=force))
+            except Exception as e:
+                self._send_json({"sectors": [], "error": str(e)}, status=500)
             return
 
         if path == "/api/scan/status":

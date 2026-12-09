@@ -747,10 +747,200 @@
     .modal-body p { margin: 0 0 10px; }
     .modal-body b { color: var(--ink); }
 
+    /* APP SHELL: EXPANDABLE LEFT SIDEBAR + MAIN WORKSPACE */
+    .menu-btn {
+      display: none; align-items: center; justify-content: center;
+      width: 34px; height: 34px; border-radius: 4px;
+      background: var(--surface); border: 1px solid var(--border-strong); color: var(--ink);
+      cursor: pointer; flex-shrink: 0;
+    }
+    .menu-btn:hover { background: var(--surface-2); }
+
+    .header-search {
+      display: flex; align-items: center; gap: 6px; flex: 1; max-width: 340px; min-width: 180px;
+    }
+    .header-search-wrap { position: relative; flex: 1; min-width: 0; }
+    .header-search input {
+      width: 100%; height: 32px; background: var(--bg); color: var(--ink);
+      border: 1px solid var(--border-strong); border-radius: 4px;
+      padding: 0 10px 0 30px; font-size: 12.5px; font-family: inherit;
+    }
+    .header-search input:focus { outline: none; border-color: var(--accent); background: var(--surface); }
+    .header-search svg {
+      position: absolute; left: 9px; top: 50%; transform: translateY(-50%);
+      width: 14px; height: 14px; color: var(--muted); pointer-events: none;
+    }
+
+    .app-shell {
+      max-width: 1520px; margin: 0 auto;
+      display: grid; grid-template-columns: 220px minmax(0, 1fr);
+      min-height: calc(100vh - 86px);
+    }
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 16px 12px 28px;
+      position: sticky; top: 52px; align-self: start;
+      height: calc(100vh - 52px); overflow-y: auto;
+    }
+    .sb-group { margin-bottom: 18px; }
+    .sb-group-label {
+      font-size: 11px; font-weight: 700; color: var(--muted);
+      padding: 0 10px 6px; letter-spacing: 0.03em;
+    }
+    .sb-link {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 10px; border-radius: 5px; border: 1px solid transparent;
+      background: transparent; color: var(--ink-2); text-decoration: none;
+      font-size: 13px; font-weight: 500; font-family: inherit; cursor: pointer; text-align: left;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+    .sb-link-left { display: inline-flex; align-items: center; gap: 9px; min-width: 0; }
+    .sb-link svg { width: 15px; height: 15px; flex-shrink: 0; opacity: 0.82; }
+    .sb-link:hover { background: var(--surface-2); color: var(--ink); }
+    .sb-link.active {
+      background: var(--accent-soft); color: var(--accent); font-weight: 600;
+      border-color: var(--accent-border);
+    }
+    .sb-link.active svg { opacity: 1; }
+    .sb-soon {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 7px 10px; border-radius: 5px; color: var(--muted); font-size: 12.5px;
+      cursor: default; opacity: 0.75; white-space: nowrap;
+    }
+    .sb-soon svg { width: 15px; height: 15px; flex-shrink: 0; opacity: 0.75; }
+    .sb-tag {
+      font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 3px;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+      flex-shrink: 0; white-space: nowrap;
+    }
+    .sb-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(17, 20, 24, 0.45); z-index: 80;
+    }
+    .sb-backdrop.show { display: block; }
+
+    .main-col { min-width: 0; padding: 18px 22px 44px; }
+    .view-section { display: none; }
+    .view-section.active { display: block; }
+
+    /* MARKET HOME HUB (NEWS + CALENDAR + SECTORS) */
+    .hub-header {
+      display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+      gap: 12px; padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid var(--border);
+    }
+    .hub-header h1 {
+      margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink);
+    }
+    .hub-header p { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
+
+    .hub-grid {
+      display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: 16px; align-items: start; margin-bottom: 16px;
+    }
+    @media (max-width: 1120px) {
+      .hub-grid { grid-template-columns: 1fr; }
+    }
+
+    .panel-head {
+      padding: 12px 16px; border-bottom: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .panel-title { font-size: 14.5px; font-weight: 700; color: var(--ink); margin: 0; }
+    .panel-meta { font-size: 11.5px; color: var(--muted); }
+    .seg-tabs { display: inline-flex; background: var(--surface-2); padding: 2px; border-radius: 5px; border: 1px solid var(--border); }
+    .seg-tab {
+      border: none; background: transparent; color: var(--ink-2); padding: 4px 10px;
+      border-radius: 4px; font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit;
+    }
+    .seg-tab.active { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); }
+
+    .news-list { display: flex; flex-direction: column; }
+    .news-item {
+      display: block; padding: 11px 16px; border-bottom: 1px solid var(--border);
+      text-decoration: none; color: inherit; transition: background-color 0.1s ease;
+    }
+    .news-item:last-child { border-bottom: none; }
+    .news-item:hover { background: var(--surface-hover); }
+    .news-item:hover .news-title { color: var(--accent); }
+    .news-meta-row {
+      display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 11.5px;
+    }
+    .news-src {
+      font-weight: 600; color: var(--accent); background: var(--accent-soft);
+      border: 1px solid var(--accent-border); padding: 0 6px; border-radius: 3px; font-size: 11px;
+    }
+    .news-time { color: var(--muted); font-family: "JetBrains Mono", monospace; font-size: 11px; }
+    .news-title { font-size: 13.5px; font-weight: 600; color: var(--ink); line-height: 1.45; }
+    .news-desc { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.5; }
+    .panel-foot {
+      padding: 10px 16px; border-top: 1px solid var(--border); background: var(--table-head);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px;
+    }
+
+    .cal-controls {
+      padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--table-head);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .cal-days { display: flex; flex-wrap: wrap; gap: 4px; }
+    .cal-day-btn {
+      background: var(--surface); border: 1px solid var(--border-strong); color: var(--ink-2);
+      padding: 4px 8px; border-radius: 4px; font-size: 11.5px; font-weight: 600;
+      cursor: pointer; font-family: inherit;
+    }
+    .cal-day-btn.active { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+    .cal-check {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-2);
+      cursor: pointer; user-select: none; font-weight: 500;
+    }
+    .cal-table-wrap { max-height: 540px; overflow: auto; }
+    .cal-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .cal-table th {
+      padding: 8px 10px; font-size: 11px; color: var(--muted); background: var(--table-head);
+      border-bottom: 1px solid var(--border); position: sticky; top: 0; text-align: left;
+    }
+    .cal-table td {
+      padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; white-space: normal;
+    }
+    .cal-table tbody tr:hover { background: var(--surface-hover); }
+    .cal-time { white-space: nowrap; font-family: "JetBrains Mono", monospace; font-size: 11.5px; font-weight: 600; color: var(--ink); }
+    .cal-time-sub { display: block; font-size: 10.5px; color: var(--muted); font-weight: 400; }
+    .cal-sym-btn {
+      background: none; border: none; padding: 0; cursor: pointer;
+      font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 12.5px; color: var(--accent);
+    }
+    .cal-sym-btn:hover { text-decoration: underline; }
+
+    .sector-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 1px; background: var(--border);
+    }
+    .sector-tile {
+      background: var(--surface); padding: 11px 13px; border: none; text-align: left;
+      cursor: pointer; font-family: inherit; transition: background-color 0.12s ease;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .sector-tile:hover { background: var(--surface-hover); }
+    .sector-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+    .sector-zh { font-weight: 700; font-size: 13px; color: var(--ink); }
+    .sector-etf { font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--muted); }
+    .sector-chg { font-family: "JetBrains Mono", monospace; font-size: 14px; font-weight: 700; }
+    .sector-sub { font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--muted); }
+
+    @media (max-width: 980px) {
+      .menu-btn { display: inline-flex; }
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar {
+        position: fixed; left: 0; top: 0; bottom: 0; width: 256px; height: 100vh; z-index: 90;
+        transform: translateX(-105%); transition: transform 0.2s ease; box-shadow: var(--shadow-md);
+      }
+      .sidebar.open { transform: translateX(0); }
+      .main-col { padding: 14px 14px 36px; }
+    }
+
     @media (max-width: 640px) {
       .brand-sub { display: none; }
-      .header-inner { padding: 8px 14px; }
-      .container { padding: 14px 14px 36px; }
+      .header-inner { padding: 8px 12px; gap: 8px; }
+      .header-search { max-width: none; min-width: 120px; }
       .lookup-kbd { display: none; }
       .inline-input { width: 100%; }
     }
@@ -769,20 +959,26 @@
   <!-- UNIFIED APPLICATION HEADER -->
   <header class="site-header">
     <div class="header-inner">
-      <a class="brand" href="/">
-        <span class="brand-mark" aria-hidden="true">US</span>
-        <span class="brand-name">USStockScan</span>
-        <span class="brand-sub">美股量化技術篩選</span>
-      </a>
-      <nav class="nav-links" aria-label="主導覽列">
-        <a href="/" class="nav-active">即時篩選器</a>
-        <a href="/guide/vcp">VCP 指南</a>
-        <a href="/guide/stage-analysis">Stage 階段</a>
-        <a href="/guide/ema-rs">EMA 與 RS</a>
-        <a href="/guide/insider-options">高管與期權</a>
-        <a href="/faq">常見問題</a>
-        <a href="/about">關於與聯絡</a>
-      </nav>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <button class="menu-btn" type="button" onclick="toggleSidebar()" aria-label="開啟功能選單">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+        </button>
+        <a class="brand" href="/" onclick="event.preventDefault(); switchView('home');">
+          <span class="brand-mark" aria-hidden="true">US</span>
+          <span class="brand-name">USStockScan</span>
+          <span class="brand-sub">美股市場與量化工具</span>
+        </a>
+      </div>
+
+      <div class="header-search">
+        <div class="header-search-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input id="topQuickTicker" type="text" autocomplete="off" spellcheck="false" aria-label="快速診斷美股代號" placeholder="快速輸入美股代號診斷…" onkeydown="if(event.key==='Enter'){ const v=this.value.trim().toUpperCase(); if(v){ jumpToStock(v); this.value=''; } }" />
+        </div>
+      </div>
+
       <div class="header-actions">
         <button id="themeToggleBtn" class="theme-btn" type="button" onclick="toggleTheme()" aria-label="切換深淺色主題">
           <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg>
@@ -792,36 +988,171 @@
     </div>
   </header>
 
-  <main id="mainContent" class="container">
-    <!-- WORKSPACE HEADER + DIRECT STOCK LOOKUP -->
-    <section class="workspace-top" aria-label="個股即時診斷與工具概覽">
-      <div class="hero-copy">
-        <h1>美股技術篩選與個股即時診斷</h1>
-        <p id="statusSubtitle" class="hero-meta">覆蓋 NYSE、NASDAQ、AMEX 主板上市股票（OTC 除外），整合 VCP 波動收縮、Stage 1–4、EMA 排列、SEC Form 4 與期權流分析。</p>
-        <span class="hero-disclaimer">本工具僅供量化數據研究與教育參考，不構成任何投資建議。<a onclick="openModal('disclaimer')">閱讀完整免責聲明</a></span>
+  <div id="sbBackdrop" class="sb-backdrop" onclick="toggleSidebar(false)"></div>
+
+  <div class="app-shell">
+    <!-- EXPANDABLE LEFT SIDEBAR -->
+    <aside id="appSidebar" class="sidebar" aria-label="功能側邊欄">
+      <div class="sb-group">
+        <div class="sb-group-label">市場與工具</div>
+        <button id="sbBtn-home" class="sb-link active" type="button" onclick="switchView('home')">
+          <span class="sb-link-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>
+            <span>市場總覽與日曆</span>
+          </span>
+        </button>
+        <button id="sbBtn-screener" class="sb-link" type="button" onclick="switchView('screener')">
+          <span class="sb-link-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+            <span>美股技術篩選器</span>
+          </span>
+        </button>
+        <div class="sb-soon" title="後續版本規劃功能">
+          <span class="sb-link-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            <span>自選觀察清單</span>
+          </span>
+          <span class="sb-tag">規劃中</span>
+        </div>
+        <div class="sb-soon" title="後續版本規劃功能">
+          <span class="sb-link-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="10" y2="10"/><line x1="14" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="10" y2="14"/><line x1="14" y1="14" x2="16" y2="14"/></svg>
+            <span>倉位風險計算機</span>
+          </span>
+          <span class="sb-tag">規劃中</span>
+        </div>
       </div>
 
-      <div class="lookup-panel">
-        <div class="lookup-row">
-          <div class="lookup-input-wrap">
-            <svg class="lookup-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-            <input id="directTicker" name="ticker" type="text" autocomplete="off" spellcheck="false" aria-label="輸入美股代號或公司名稱" placeholder="輸入美股代號或公司名稱…" oninput="onTickerInput()" onkeydown="onTickerKeydown(event)" onfocus="if(this.value.trim()) onTickerInput()" />
-            <span class="lookup-kbd" aria-hidden="true">/</span>
-            <div id="suggestBox" class="suggest-box" role="listbox" aria-label="股票代號建議"></div>
+      <div class="sb-group">
+        <div class="sb-group-label">研究指南</div>
+        <a class="sb-link" href="/guide/vcp"><span class="sb-link-left"><span>VCP 型態指南</span></span></a>
+        <a class="sb-link" href="/guide/stage-analysis"><span class="sb-link-left"><span>Stage 1–4 階段分析</span></span></a>
+        <a class="sb-link" href="/guide/ema-rs"><span class="sb-link-left"><span>EMA 與 RS 指標</span></span></a>
+        <a class="sb-link" href="/guide/insider-options"><span class="sb-link-left"><span>SEC 高管與期權</span></span></a>
+      </div>
+
+      <div class="sb-group">
+        <div class="sb-group-label">網站資訊</div>
+        <a class="sb-link" href="/faq"><span class="sb-link-left"><span>常見問題 FAQ</span></span></a>
+        <a class="sb-link" href="/about"><span class="sb-link-left"><span>關於與聯絡</span></span></a>
+        <a class="sb-link" href="/disclaimer"><span class="sb-link-left"><span>免責聲明</span></span></a>
+        <a class="sb-link" href="/privacy"><span class="sb-link-left"><span>私隱政策</span></span></a>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT COLUMN -->
+    <main id="mainContent" class="main-col">
+      <!-- TOP GOOGLE ADSENSE SLOT (Auto-activates when ADSENSE_CLIENT_ID is set) -->
+      <div id="adSlotTop" class="ad-slot"></div>
+
+      <!-- VIEW 1: MARKET OVERVIEW (NEWS + ECONOMIC & EARNINGS CALENDAR + SECTORS) -->
+      <div id="view-home" class="view-section active">
+        <div class="hub-header">
+          <div>
+            <h1>美股市場總覽：即時要聞與重要日曆</h1>
+            <p>彙整最新美股財經新聞、美國重要宏觀經濟數據公佈時間（HKT / 美東時間）、本週重點財報與 11 大板塊資金流向。</p>
           </div>
-          <button id="diagBtn" class="btn btn-primary btn-lg" type="button" onclick="analyzeDirectTicker(false)">即時診斷</button>
-          <button class="btn btn-lg" type="button" onclick="analyzeDirectTicker(true)" title="忽略快取即時取得最新報價">刷新</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-primary" type="button" onclick="switchView('screener')">開啟美股技術篩選器</button>
+            <button class="btn btn-subtle" type="button" onclick="refreshMarketHub()">刷新市場數據</button>
+          </div>
         </div>
-        <div class="lookup-status" aria-live="polite">
-          <span id="diagStatusTxt">輸入任何美國主板股票代號，即時檢視技術型態、SEC 高管申報與期權大單對沖。</span>
-        </div>
-      </div>
-    </section>
 
-    <!-- TOP GOOGLE ADSENSE SLOT (Auto-activates when ADSENSE_CLIENT_ID is set) -->
-    <div id="adSlotTop" class="ad-slot"></div>
+        <div class="hub-grid">
+          <!-- LEFT: LIVE US MARKET NEWS -->
+          <section class="sheet" style="margin-bottom:0; overflow:hidden;" aria-label="美股即時新聞">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">美股即時要聞</h2>
+                <span id="newsUpdatedTxt" class="panel-meta">正在載入最新新聞…</span>
+              </div>
+              <div class="seg-tabs" role="tablist">
+                <button id="newsTabZh" class="seg-tab active" type="button" onclick="setNewsLang('zh')">繁體中文</button>
+                <button id="newsTabEn" class="seg-tab" type="button" onclick="setNewsLang('en')">英文原文</button>
+              </div>
+            </div>
+            <div id="newsList" class="news-list">
+              <div class="empty-state">正在取得最新美股財經要聞…</div>
+            </div>
+            <div class="panel-foot">
+              <span class="panel-meta">來源：公開財經新聞 RSS（CNBC、MarketWatch、港台財經媒體）</span>
+              <button id="newsMoreBtn" class="btn btn-sm btn-subtle" type="button" style="display:none;" onclick="toggleNewsExpand()">顯示全部</button>
+            </div>
+          </section>
+
+          <!-- RIGHT: US ECONOMIC & EARNINGS CALENDAR -->
+          <section class="sheet" style="margin-bottom:0; overflow:hidden;" aria-label="美股重要事件與財報日曆">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">美股重要事件日曆</h2>
+                <span id="calUpdatedTxt" class="panel-meta">正在載入本週重要時間表…</span>
+              </div>
+              <div class="seg-tabs" role="tablist">
+                <button id="calTabEcon" class="seg-tab active" type="button" onclick="setCalMode('economic')">宏觀經濟 (US)</button>
+                <button id="calTabEarn" class="seg-tab" type="button" onclick="setCalMode('earnings')">本週重點財報</button>
+              </div>
+            </div>
+
+            <div class="cal-controls">
+              <div id="calDaysBar" class="cal-days"></div>
+              <label id="calHighOnlyWrap" class="cal-check">
+                <input id="calHighOnly" type="checkbox" onchange="renderCalendar()" />
+                <span>只看高影響</span>
+              </label>
+            </div>
+
+            <div id="calBody" class="cal-table-wrap">
+              <div class="empty-state">正在載入美國經濟與財報日曆…</div>
+            </div>
+
+            <div class="panel-foot">
+              <span class="panel-meta">數據來源：NASDAQ 官方日曆 · 已自動換算香港／台北時間（HKT）</span>
+            </div>
+          </section>
+        </div>
+
+        <!-- SECTOR PULSE (11 US SECTORS) -->
+        <section class="sheet" style="overflow:hidden;" aria-label="美股 11 大板塊即時表現">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">美股 11 大板塊即時強弱（SPDR 板塊 ETF）</h2>
+              <span id="sectorUpdatedTxt" class="panel-meta">點擊任何板塊可直接跳轉至「美股技術篩選器」並套用該板塊過濾</span>
+            </div>
+          </div>
+          <div id="sectorGrid" class="sector-grid">
+            <div class="empty-state" style="grid-column:1/-1;">正在載入 11 大板塊即時漲跌幅…</div>
+          </div>
+        </section>
+      </div>
+
+      <!-- VIEW 2: US STOCK TECHNICAL SCREENER & SINGLE-STOCK DIAGNOSIS -->
+      <div id="view-screener" class="view-section">
+        <!-- WORKSPACE HEADER + DIRECT STOCK LOOKUP -->
+        <section class="workspace-top" aria-label="個股即時診斷與工具概覽">
+          <div class="hero-copy">
+            <h1>美股技術篩選與個股即時診斷</h1>
+            <p id="statusSubtitle" class="hero-meta">覆蓋 NYSE、NASDAQ、AMEX 主板上市股票（OTC 除外），整合 VCP 波動收縮、Stage 1–4、EMA 排列、SEC Form 4 與期權流分析。</p>
+            <span class="hero-disclaimer">本工具僅供量化數據研究與教育參考，不構成任何投資建議。<a onclick="openModal('disclaimer')">閱讀完整免責聲明</a></span>
+          </div>
+
+          <div class="lookup-panel">
+            <div class="lookup-row">
+              <div class="lookup-input-wrap">
+                <svg class="lookup-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input id="directTicker" name="ticker" type="text" autocomplete="off" spellcheck="false" aria-label="輸入美股代號或公司名稱" placeholder="輸入美股代號或公司名稱…" oninput="onTickerInput()" onkeydown="onTickerKeydown(event)" onfocus="if(this.value.trim()) onTickerInput()" />
+                <span class="lookup-kbd" aria-hidden="true">/</span>
+                <div id="suggestBox" class="suggest-box" role="listbox" aria-label="股票代號建議"></div>
+              </div>
+              <button id="diagBtn" class="btn btn-primary btn-lg" type="button" onclick="analyzeDirectTicker(false)">即時診斷</button>
+              <button class="btn btn-lg" type="button" onclick="analyzeDirectTicker(true)" title="忽略快取即時取得最新報價">刷新</button>
+            </div>
+            <div class="lookup-status" aria-live="polite">
+              <span id="diagStatusTxt">輸入任何美國主板股票代號，即時檢視技術型態、SEC 高管申報與期權大單對沖。</span>
+            </div>
+          </div>
+        </section>
 
     <!-- SINGLE-STOCK DIAGNOSIS RESULT WORKSPACE -->
     <section id="diagCard" class="sheet diag-card" aria-label="單股即時診斷結果">
@@ -1198,6 +1529,7 @@
         <div id="chartLegend" class="chart-legend"></div>
       </aside>
     </div>
+      </div><!-- /#view-screener -->
 
     <!-- BOTTOM GOOGLE ADSENSE SLOT -->
     <div id="adSlotBottom" class="ad-slot"></div>
@@ -1285,7 +1617,8 @@
         © 2026 USStockScan 美股即時篩選器。本網站為純技術指標量化研究與教育工具，非投資建議（Not Financial Advice）。股票及期權交易涉及重大本金風險，歷史表現不代表未來回報，交易前請自行向持牌機構核實即時數據。
       </div>
     </footer>
-  </main>
+    </main>
+  </div><!-- /.app-shell -->
 
   <!-- LEGAL / PRIVACY MODAL -->
   <div id="infoModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle" onclick="if(event.target===this) closeModal()">
@@ -2727,6 +3060,274 @@
       .then(meta => { if (meta && meta.adsense) initAdSense(meta.adsense); })
       .catch(() => {});
 
+    /* SIDEBAR NAVIGATION & MARKET HUB (NEWS / CALENDAR / SECTORS) */
+    let currentView = 'home';
+    let marketNewsData = null;
+    let newsLang = 'zh';
+    let newsExpanded = false;
+    let marketCalData = null;
+    let calMode = 'economic';
+    let calSelectedDate = '';
+    let marketHubLoaded = false;
+
+    function toggleSidebar(forceState) {
+      const sb = document.getElementById('appSidebar');
+      const bd = document.getElementById('sbBackdrop');
+      const open = typeof forceState === 'boolean' ? forceState : !sb.classList.contains('open');
+      sb.classList.toggle('open', open);
+      bd.classList.toggle('show', open);
+    }
+
+    function switchView(view, updateUrl = true) {
+      currentView = (view === 'screener') ? 'screener' : 'home';
+      document.getElementById('view-home').classList.toggle('active', currentView === 'home');
+      document.getElementById('view-screener').classList.toggle('active', currentView === 'screener');
+      const bHome = document.getElementById('sbBtn-home');
+      const bScr = document.getElementById('sbBtn-screener');
+      if (bHome) bHome.classList.toggle('active', currentView === 'home');
+      if (bScr) bScr.classList.toggle('active', currentView === 'screener');
+      toggleSidebar(false);
+
+      if (updateUrl && window.history && window.history.replaceState) {
+        const nextUrl = currentView === 'screener' ? '/screener' : '/';
+        try { window.history.replaceState({}, '', nextUrl); } catch (e) {}
+      }
+      if (currentView === 'home' && !marketHubLoaded) {
+        loadMarketHub(false);
+      }
+      if (currentView === 'screener' && chartBars.length) {
+        setTimeout(drawChart, 40);
+      }
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+
+    function jumpToStock(sym) {
+      if (!sym) return;
+      switchView('screener');
+      document.getElementById('directTicker').value = sym.toUpperCase();
+      analyzeDirectTicker(false);
+    }
+
+    function jumpToSector(sectorName) {
+      switchView('screener');
+      const sel = document.getElementById('sector');
+      if (sel) {
+        sel.value = sectorName;
+        onFilterChange();
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function loadMarketHub(force) {
+      marketHubLoaded = true;
+      loadMarketNews(force);
+      loadMarketCalendar(force);
+      loadSectorPulse(force);
+    }
+
+    function refreshMarketHub() {
+      loadMarketHub(true);
+    }
+
+    function loadMarketNews(force) {
+      const listEl = document.getElementById('newsList');
+      if (force) listEl.innerHTML = '<div class="empty-state">正在刷新最新美股要聞…</div>';
+      fetch('/api/market/news' + (force ? '?refresh=1' : ''))
+        .then(r => r.json())
+        .then(data => {
+          marketNewsData = data;
+          const upd = document.getElementById('newsUpdatedTxt');
+          if (upd && data.updated_hkt) upd.textContent = '更新時間：' + data.updated_hkt;
+          renderNews();
+        })
+        .catch(() => {
+          listEl.innerHTML = '<div class="empty-state">暫時無法載入新聞，請稍後點擊刷新重試。</div>';
+        });
+    }
+
+    function setNewsLang(lang) {
+      newsLang = lang;
+      newsExpanded = false;
+      document.getElementById('newsTabZh').classList.toggle('active', lang === 'zh');
+      document.getElementById('newsTabEn').classList.toggle('active', lang === 'en');
+      renderNews();
+    }
+
+    function toggleNewsExpand() {
+      newsExpanded = !newsExpanded;
+      renderNews();
+    }
+
+    function renderNews() {
+      const listEl = document.getElementById('newsList');
+      const moreBtn = document.getElementById('newsMoreBtn');
+      if (!marketNewsData) return;
+      const items = (newsLang === 'en' ? marketNewsData.en : marketNewsData.zh) || [];
+      if (!items.length) {
+        listEl.innerHTML = '<div class="empty-state">暫無可用新聞項目，請點擊刷新或切換語言。</div>';
+        moreBtn.style.display = 'none';
+        return;
+      }
+      const limit = newsExpanded ? items.length : 10;
+      const shown = items.slice(0, limit);
+      listEl.innerHTML = shown.map(it => `
+        <a class="news-item" href="${escapeHtml(it.url)}" target="_blank" rel="noopener noreferrer">
+          <div class="news-meta-row">
+            <span class="news-src">${escapeHtml(it.source)}</span>
+            <span class="news-time">${escapeHtml(it.time_hkt || '')}</span>
+          </div>
+          <div class="news-title">${escapeHtml(it.title)}</div>
+          ${it.summary ? `<div class="news-desc">${escapeHtml(it.summary)}</div>` : ''}
+        </a>
+      `).join('');
+      if (items.length > 10) {
+        moreBtn.style.display = 'inline-flex';
+        moreBtn.textContent = newsExpanded ? '收起部分新聞' : `顯示全部 ${items.length} 則`;
+      } else {
+        moreBtn.style.display = 'none';
+      }
+    }
+
+    function loadMarketCalendar(force) {
+      const bodyEl = document.getElementById('calBody');
+      if (force) bodyEl.innerHTML = '<div class="empty-state">正在刷新美國經濟與財報日曆…</div>';
+      fetch('/api/market/calendar' + (force ? '?refresh=1' : ''))
+        .then(r => r.json())
+        .then(data => {
+          marketCalData = data;
+          const upd = document.getElementById('calUpdatedTxt');
+          if (upd && data.updated_hkt) upd.textContent = '更新時間：' + data.updated_hkt;
+          const days = data.days || [];
+          if (days.length && !days.some(d => d.date === calSelectedDate)) {
+            calSelectedDate = days[0].date;
+          }
+          renderCalendar();
+        })
+        .catch(() => {
+          bodyEl.innerHTML = '<div class="empty-state">暫時無法載入日曆，請稍後點擊刷新。</div>';
+        });
+    }
+
+    function setCalMode(mode) {
+      calMode = mode;
+      document.getElementById('calTabEcon').classList.toggle('active', mode === 'economic');
+      document.getElementById('calTabEarn').classList.toggle('active', mode === 'earnings');
+      document.getElementById('calHighOnlyWrap').style.display = mode === 'economic' ? 'inline-flex' : 'none';
+      renderCalendar();
+    }
+
+    function selectCalDate(dateIso) {
+      calSelectedDate = dateIso;
+      renderCalendar();
+    }
+
+    function renderCalendar() {
+      const daysBar = document.getElementById('calDaysBar');
+      const bodyEl = document.getElementById('calBody');
+      if (!marketCalData) return;
+      const days = marketCalData.days || [];
+      daysBar.innerHTML = days.map(d =>
+        `<button class="cal-day-btn ${d.date === calSelectedDate ? 'active' : ''}" type="button" onclick="selectCalDate('${d.date}')">${escapeHtml(d.label)}</button>`
+      ).join('');
+
+      if (calMode === 'economic') {
+        let rows = ((marketCalData.economic || {})[calSelectedDate]) || [];
+        const highOnly = document.getElementById('calHighOnly').checked;
+        if (highOnly) rows = rows.filter(r => r.impact === 'high');
+        if (!rows.length) {
+          bodyEl.innerHTML = `<div class="empty-state">${highOnly ? '當日未列高影響美國宏觀數據（取消勾選「只看高影響」檢視全部）。' : '當日暫無美國宏觀經濟排程。'}</div>`;
+          return;
+        }
+        bodyEl.innerHTML = `
+          <table class="cal-table">
+            <thead><tr><th style="width:90px;">時間 (HKT)</th><th>美國經濟事件</th><th style="width:66px;">實際</th><th style="width:66px;">預期</th><th style="width:66px;">前值</th></tr></thead>
+            <tbody>
+              ${rows.map(r => `
+                <tr>
+                  <td class="cal-time">${escapeHtml(r.time_hkt)}<span class="cal-time-sub">${escapeHtml(r.time_et)}</span></td>
+                  <td>
+                    <div style="font-weight:${r.impact === 'high' ? '600' : '500'}; color:var(--ink);">
+                      ${r.impact === 'high' ? '<span class="badge b-red" style="margin-right:5px;">高影響</span>' : ''}
+                      ${escapeHtml(r.event)}
+                    </div>
+                  </td>
+                  <td class="mono" style="font-weight:600;">${escapeHtml(r.actual)}</td>
+                  <td class="mono" style="color:var(--muted);">${escapeHtml(r.consensus)}</td>
+                  <td class="mono" style="color:var(--muted);">${escapeHtml(r.previous)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>`;
+      } else {
+        const rows = ((marketCalData.earnings || {})[calSelectedDate]) || [];
+        if (!rows.length) {
+          bodyEl.innerHTML = '<div class="empty-state">當日暫無公開美股財報排程。</div>';
+          return;
+        }
+        bodyEl.innerHTML = `
+          <table class="cal-table">
+            <thead><tr><th>股票（點擊診斷）</th><th>時段</th><th>市值</th><th>預期 EPS</th><th>去年同期</th></tr></thead>
+            <tbody>
+              ${rows.map(r => {
+                const tCls = r.timing === '盤前' ? 'b-blue' : (r.timing === '盤後' ? 'b-amber' : 'b-gray');
+                const mcapStr = r.market_cap_b >= 1 ? ('$' + r.market_cap_b.toFixed(1) + 'B') : (r.market_cap_b > 0 ? ('$' + Math.round(r.market_cap_b * 1000) + 'M') : '—');
+                return `
+                  <tr>
+                    <td>
+                      <button class="cal-sym-btn" type="button" onclick="jumpToStock('${escapeHtml(r.symbol)}')">${escapeHtml(r.symbol)}</button>
+                      <span class="sub-txt">${escapeHtml(r.name)}</span>
+                    </td>
+                    <td><span class="badge ${tCls}">${escapeHtml(r.timing)}</span></td>
+                    <td class="mono">${mcapStr}</td>
+                    <td class="mono" style="font-weight:600;">${escapeHtml(r.eps_forecast)}</td>
+                    <td class="mono" style="color:var(--muted);">${escapeHtml(r.last_year_eps)}</td>
+                  </tr>`;
+              }).join('')}
+            </tbody>
+          </table>`;
+      }
+    }
+
+    function loadSectorPulse(force) {
+      const grid = document.getElementById('sectorGrid');
+      fetch('/api/market/sectors' + (force ? '?refresh=1' : ''))
+        .then(r => r.json())
+        .then(data => {
+          const list = data.sectors || [];
+          const upd = document.getElementById('sectorUpdatedTxt');
+          if (upd && data.updated_hkt) upd.textContent = `點擊板塊可直接跳轉至篩選器並套用過濾 · 更新：${data.updated_hkt}`;
+          if (!list.length) {
+            grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">暫時無法載入板塊數據。</div>';
+            return;
+          }
+          grid.innerHTML = list.map(s => {
+            const cls1 = s.chg_1d > 0 ? 'text-up' : (s.chg_1d < 0 ? 'text-down' : '');
+            const cls5 = s.chg_5d > 0 ? 'text-up' : (s.chg_5d < 0 ? 'text-down' : '');
+            const s1 = (s.chg_1d > 0 ? '+' : '') + s.chg_1d.toFixed(2) + '%';
+            const s5 = (s.chg_5d > 0 ? '+' : '') + s.chg_5d.toFixed(2) + '%';
+            return `
+              <button class="sector-tile" type="button" onclick="jumpToSector('${escapeHtml(s.sector)}')">
+                <div class="sector-top">
+                  <span class="sector-zh">${escapeHtml(s.zh)}</span>
+                  <span class="sector-etf">${escapeHtml(s.symbol)}</span>
+                </div>
+                <div class="sector-chg ${cls1}">${s1}</div>
+                <div class="sector-sub">近 5 日：<span class="${cls5}">${s5}</span></div>
+              </button>`;
+          }).join('');
+        })
+        .catch(() => {
+          grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">暫時無法載入板塊數據。</div>';
+        });
+    }
+
     updateThemeUi();
     loadMarketIndices();
     setInterval(loadMarketIndices, 60000);
@@ -2734,6 +3335,20 @@
     updateActiveFilterChips();
     updateChartButtons();
     pollStatus();
+
+    /* Initial View Routing: '/' -> Market Hub Home, '/screener' or '?view=screener' or '?t=SYM' -> Screener */
+    (function initInitialRoute() {
+      const params = new URLSearchParams(window.location.search);
+      const tickerParam = (params.get('t') || params.get('symbol') || '').trim().toUpperCase();
+      const viewParam = (params.get('view') || '').trim().toLowerCase();
+      if (tickerParam) {
+        jumpToStock(tickerParam);
+      } else if (window.location.pathname === '/screener' || viewParam === 'screener') {
+        switchView('screener', false);
+      } else {
+        switchView('home', false);
+      }
+    })();
   </script>
 </body>
 </html>

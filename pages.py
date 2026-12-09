@@ -8,7 +8,8 @@ high-value publisher content across clean crawlable URLs.
 from typing import Optional
 
 NAV_LINKS = [
-    ("/", "即時篩選器"),
+    ("/", "市場總覽"),
+    ("/screener", "美股篩選器"),
     ("/guide/vcp", "VCP 指南"),
     ("/guide/stage-analysis", "Stage 階段"),
     ("/guide/ema-rs", "EMA 與 RS"),
