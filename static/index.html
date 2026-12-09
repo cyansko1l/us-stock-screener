@@ -1818,10 +1818,18 @@
       if (val == null || isNaN(val)) return '$0';
       const abs = Math.abs(val);
       const sign = val < 0 ? '-' : '';
+      if (abs >= 1e12) return sign + '$' + (abs / 1e12).toFixed(2) + 'T';
       if (abs >= 1e9) return sign + '$' + (abs / 1e9).toFixed(2) + 'B';
       if (abs >= 1e6) return sign + '$' + (abs / 1e6).toFixed(2) + 'M';
       if (abs >= 1e3) return sign + '$' + (abs / 1e3).toFixed(1) + 'K';
       return sign + '$' + Math.round(abs).toLocaleString('en-US');
+    }
+
+    function fmtMcap(mcapB, bDecimals = 1) {
+      if (mcapB == null || isNaN(mcapB) || mcapB <= 0) return '—';
+      if (mcapB >= 1000) return '$' + (mcapB / 1000).toFixed(2) + 'T';
+      if (mcapB >= 1) return '$' + Number(mcapB).toFixed(bDecimals) + 'B';
+      return '$' + Math.round(mcapB * 1000) + 'M';
     }
 
     function switchDiagTab(tab) {
@@ -2268,7 +2276,7 @@
           </div>
           <div class="sg-right">
             <div>${it.price > 0 ? '$' + Number(it.price).toFixed(2) : ''}</div>
-            <div style="font-size:10.5px; color:var(--muted); font-weight:400;">${it.market_cap_b >= 1 ? '$' + it.market_cap_b.toFixed(1) + 'B' : ''}</div>
+            <div style="font-size:10.5px; color:var(--muted); font-weight:400;">${it.market_cap_b > 0 ? fmtMcap(it.market_cap_b, 1) : ''}</div>
           </div>
         </div>
       `).join('');
@@ -2371,7 +2379,7 @@
         items.push({ label: '板塊（不限）', passed: true, detail: `現屬：${rec.sector || 'Unknown'}${rec.industry ? ' / ' + rec.industry : ''}` });
       }
       if (minPrice > 0) items.push({ label: `股價 ≥ $${minPrice}`, passed: rec.price >= minPrice, detail: `現價 $${rec.price.toFixed(2)}` });
-      if (minMcap > 0) items.push({ label: `市值 ≥ $${minMcap}B`, passed: rec.market_cap_b >= minMcap, detail: `現市值 $${rec.market_cap_b.toFixed(2)}B` });
+      if (minMcap > 0) items.push({ label: `市值 ≥ $${minMcap}B`, passed: rec.market_cap_b >= minMcap, detail: `現市值 ${fmtMcap(rec.market_cap_b, 2)}` });
       if (minVolWan > 0) {
         const volWan = Math.round(rec.avg_vol_m * 100);
         items.push({ label: `50日均量 ≥ ${minVolWan}萬股`, passed: volWan >= minVolWan, detail: `現均量 ${volWan} 萬股` });
@@ -2465,7 +2473,7 @@
       document.getElementById('diagBanner').innerHTML =
         `<span class="status-dot ${dotCls}"></span><span><span class="mono">${rec.symbol}</span>（${rec.company_name}）— ${headline}</span> ${stageBadgeHtml(rec, true)}`;
       document.getElementById('diagSummary').textContent =
-        `現價 $${rec.price.toFixed(2)} | 市值 $${rec.market_cap_b.toFixed(2)}B | 50日均量 ${rec.avg_vol_m.toFixed(2)}M ($${rec.dollar_vol_m.toFixed(1)}M/日) | ${rec.stage_advice || v.summary}`;
+        `現價 $${rec.price.toFixed(2)} | 市值 ${fmtMcap(rec.market_cap_b, 2)} | 50日均量 ${rec.avg_vol_m.toFixed(2)}M ($${rec.dollar_vol_m.toFixed(1)}M/日) | ${rec.stage_advice || v.summary}`;
 
       document.getElementById('diagEmaStrip').innerHTML = `
         <span class="ema-pill"><span class="ema-swatch" style="background:#0891b2"></span>9 EMA: ${rec.ema9 ?? 'N/A'}</span>
@@ -2719,7 +2727,7 @@
           <tr class="${sel}" onclick="openChart('${r.symbol}')">
             <td class="mono" style="color:var(--muted)">${i + 1}</td>
             <td><span class="sym">${r.symbol}</span><span class="sub-txt">${r.company_name}</span></td>
-            <td class="mono"><b>$${r.price.toFixed(2)}</b><span class="sub-txt">$${r.market_cap_b.toFixed(1)}B</span></td>
+            <td class="mono"><b>$${r.price.toFixed(2)}</b><span class="sub-txt">${fmtMcap(r.market_cap_b, 1)}</span></td>
             <td class="mono">${r.avg_vol_m.toFixed(2)}M<span class="sub-txt">$${Math.round(r.dollar_vol_m)}M/日</span></td>
             <td class="mono"><b class="${r.rs_rank >= 90 ? 'text-up' : ''}">${r.rs_rank}</b><span class="sub-txt">${r.weighted_rs >= 0 ? '+' : ''}${(r.weighted_rs || 0).toFixed(1)}%</span></td>
             <td>${emaBadge(r)}<span class="sub-txt mono">${r.ema9 ?? '—'}/${r.ema21 ?? '—'}/${r.ema50 ?? '—'}</span></td>
@@ -3348,7 +3356,7 @@
             <tbody>
               ${rows.map(r => {
                 const tCls = r.timing === '盤前' ? 'b-blue' : (r.timing === '盤後' ? 'b-amber' : 'b-gray');
-                const mcapStr = r.market_cap_b >= 1 ? ('$' + r.market_cap_b.toFixed(1) + 'B') : (r.market_cap_b > 0 ? ('$' + Math.round(r.market_cap_b * 1000) + 'M') : '—');
+                const mcapStr = fmtMcap(r.market_cap_b, 1);
                 return `
                   <tr>
                     <td>
