@@ -461,6 +461,33 @@
       transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
     }
     .preset-chip:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    .preset-chip-up {
+      background: var(--up-bg); border-color: var(--up-border); color: var(--up); font-weight: 600;
+    }
+    .preset-chip-up:hover { background: var(--up-bg); border-color: var(--up); color: var(--up); filter: brightness(0.96); }
+
+    .checkup-banner {
+      display: none;
+      margin-bottom: 14px;
+      padding: 13px 16px;
+      background: var(--up-bg);
+      border: 1px solid var(--up-border);
+      border-left: 3px solid var(--up);
+      border-radius: 6px;
+    }
+    .checkup-banner.show { display: block; }
+    .checkup-banner-top {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      margin-bottom: 8px;
+    }
+    .checkup-banner-title { font-size: 14px; font-weight: 700; color: var(--ink); }
+    .checkup-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .checkup-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: var(--surface); border: 1px solid var(--up-border); color: var(--ink);
+      padding: 3px 8px; border-radius: 4px; font-size: 11.5px; font-weight: 600;
+    }
+    .checkup-pill b { color: var(--up); font-family: "JetBrains Mono", monospace; }
 
     .scan-row {
       padding: 13px 16px;
@@ -554,7 +581,7 @@
 
     /* INLINE STATS RIBBON (Replaces 7 rainbow AI KPI boxes) */
     .stats-ribbon {
-      display: grid; grid-template-columns: repeat(7, minmax(105px, 1fr));
+      display: grid; grid-template-columns: repeat(8, minmax(98px, 1fr));
       background: var(--border); gap: 1px;
       border-top: 1px solid var(--border);
       border-bottom: 1px solid var(--border);
@@ -1130,6 +1157,12 @@
             <span>美股技術篩選器</span>
           </span>
         </button>
+        <button id="sbBtn-checkup" class="sb-link" type="button" onclick="openPerfectCheckupMode(false)">
+          <span class="sb-link-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            <span>體檢全達標（6/6）</span>
+          </span>
+        </button>
         <div class="sb-soon" title="後續版本規劃功能">
           <span class="sb-link-left">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
@@ -1341,12 +1374,35 @@
       </div>
     </section>
 
+    <!-- 6/6 MINERVINI / VCP CHECKUP MODE BANNER -->
+    <div id="checkupModeBanner" class="checkup-banner" aria-label="Minervini / VCP 6/6 全達標模式">
+      <div class="checkup-banner-top">
+        <div>
+          <div class="checkup-banner-title">Minervini / VCP 技術交易體檢 — 6 項條件全達標專區</div>
+          <div style="font-size:12px; color:var(--ink-2); margin-top:2px;">只顯示同時通過以下全部 6 項嚴格技術交易體檢（6/6 全綠勾）的強勢美股，點擊任何結果即刻查看完整體檢與 K 線圖。</div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm" type="button" onclick="applyPreset('checkup_6of6')">掃描全美 6/6 全達標股（500隻）</button>
+          <button class="btn btn-sm" type="button" onclick="applyPreset('checkup_6of6_deep')">深度寬掃（1000隻）</button>
+        </div>
+      </div>
+      <div class="checkup-pills">
+        <span class="checkup-pill"><b>1</b> Stage 2 上升期</span>
+        <span class="checkup-pill"><b>2</b> EMA 9&gt;21&gt;50&gt;200&gt;240</span>
+        <span class="checkup-pill"><b>3</b> RS ≥ 80</span>
+        <span class="checkup-pill"><b>4</b> VCP / 底部型態成立</span>
+        <span class="checkup-pill"><b>5</b> 買點狀態且風險 ≤ 12%</span>
+        <span class="checkup-pill"><b>6</b> 現價 ≥ $5 且日均額 ≥ $10M</span>
+      </div>
+    </div>
+
     <!-- SCREENER WORKBENCH SHEET -->
     <section class="sheet" aria-label="市場篩選條件與結果">
       <!-- Presets Bar -->
       <div class="screener-bar-top">
         <div class="presets-strip">
           <span class="presets-label">快捷策略</span>
+          <button class="preset-chip preset-chip-up" type="button" onclick="applyPreset('checkup_6of6')">體檢 6/6 全達標（Minervini / VCP）</button>
           <button class="preset-chip" type="button" onclick="applyPreset('tech_rs90')">科技強勢 RS≥90（$30+ / $8B+）</button>
           <button class="preset-chip" type="button" onclick="applyPreset('ema_bull')">EMA 完美多頭（9&gt;21&gt;50&gt;200&gt;240）</button>
           <button class="preset-chip" type="button" onclick="applyPreset('us_all')">全美不限條件寬掃</button>
@@ -1583,6 +1639,7 @@
         <div class="stat-cell"><span class="k-label">已分析總股數</span><span class="k-val" id="kAnalyzed">—</span></div>
         <div class="stat-cell"><span class="k-label">Stage 2 多頭</span><span class="k-val" id="kStage2">—</span></div>
         <div class="stat-cell"><span class="k-label">EMA 完美多頭</span><span class="k-val" id="kEmaBull">—</span></div>
+        <div class="stat-cell"><span class="k-label">體檢 6/6 全達標</span><span class="k-val val-up" id="kCheckupAll">—</span></div>
         <div class="stat-cell"><span class="k-label">嚴格 VCP</span><span class="k-val val-up" id="kStrict">—</span></div>
         <div class="stat-cell"><span class="k-label">Focus List</span><span class="k-val val-accent" id="kFocus">—</span></div>
         <div class="stat-cell"><span class="k-label">今日放量突破</span><span class="k-val" id="kBreakout">—</span></div>
@@ -1593,6 +1650,8 @@
       <div class="results-toolbar">
         <div class="tabs" id="tierTabs" role="tablist" aria-label="型態分層">
           <button class="tab active" type="button" data-tier="all" onclick="setTier('all')">全部</button>
+          <button class="tab" type="button" data-tier="checkup_all" onclick="setTier('checkup_all')">體檢 6/6 全達標</button>
+          <button class="tab" type="button" data-tier="checkup_5plus" onclick="setTier('checkup_5plus')">體檢 ≥ 5/6</button>
           <button class="tab" type="button" data-tier="strict_vcp" onclick="setTier('strict_vcp')">嚴格 VCP</button>
           <button class="tab" type="button" data-tier="focus" onclick="setTier('focus')">Focus List</button>
           <button class="tab" type="button" data-tier="setup" onclick="setTier('setup')">Setup 觀察</button>
@@ -1602,6 +1661,7 @@
           <input id="searchTxt" class="inline-input" type="text" autocomplete="off" spellcheck="false" aria-label="過濾列表代號或公司" placeholder="過濾列表代號或公司…" oninput="onFilterChange()" onkeydown="if(event.key==='Enter') handleSearchEnter()" />
           <select id="sortBy" class="inline-select" aria-label="排序方式" onchange="onSortDropdownChange()">
             <option value="score">排序：綜合評分</option>
+            <option value="checkup">排序：體檢達標數（6/6 優先）</option>
             <option value="rs">排序：RS 強弱</option>
             <option value="pivot">排序：最貼近樞紐點</option>
             <option value="risk">排序：止損風險最小</option>
@@ -1890,10 +1950,24 @@
       }
     });
 
+    function getCheckupCount(r) {
+      if (r && typeof r.checkup_passed === 'number') return r.checkup_passed;
+      let passed = 0;
+      if (r.stage === 2) passed++;
+      if (r.ema_perfect_bull) passed++;
+      if ((r.rs_rank || 0) >= 80) passed++;
+      if (r.valid_vcp || r.setup_candidate || r.focus) passed++;
+      const okState = ['Pre-breakout', 'Breakout', 'Early-post-breakout'].includes(r.execution_state);
+      if (okState && (r.risk_pct == null || r.risk_pct <= 12)) passed++;
+      if ((r.dollar_vol_m || 0) >= 10 && (r.price || 0) >= 5) passed++;
+      return passed;
+    }
+
     function onSortDropdownChange() {
       const v = document.getElementById('sortBy').value;
       const map = {
         score: ['composite_score', 'desc'],
+        checkup: ['checkup_rank', 'desc'],
         rs: ['weighted_rs', 'desc'],
         pivot: ['pivot_dist', 'asc'],
         risk: ['risk_pct', 'asc'],
@@ -2315,7 +2389,14 @@
 
     function applyPreset(name) {
       resetAllUnlimited();
-      if (name === 'tech_rs90') {
+      if (name === 'checkup_6of6' || name === 'checkup_6of6_deep') {
+        document.getElementById('sector').value = 'All';
+        document.getElementById('minPrice').value = '5';
+        document.getElementById('minMcap').value = '0';
+        document.getElementById('minVolWan').value = '10';
+        document.getElementById('maxStocks').value = name === 'checkup_6of6_deep' ? '1000' : '500';
+        setTier('checkup_all');
+      } else if (name === 'tech_rs90') {
         document.getElementById('sector').value = 'Technology';
         document.getElementById('minPrice').value = '30';
         document.getElementById('minMcap').value = '8';
@@ -2349,6 +2430,8 @@
       document.querySelectorAll('#tierTabs .tab').forEach(el => {
         el.classList.toggle('active', el.dataset.tier === tier);
       });
+      const banner = document.getElementById('checkupModeBanner');
+      if (banner) banner.classList.toggle('show', tier === 'checkup_all');
       renderTable();
     }
 
@@ -2688,6 +2771,11 @@
       document.getElementById('kAnalyzed').textContent = s.analyzed ?? '—';
       document.getElementById('kStage2').textContent = s.stage2 ?? '—';
       document.getElementById('kEmaBull').textContent = s.ema_bull ?? '—';
+      const checkupCnt = (s.checkup_all != null)
+        ? s.checkup_all
+        : allResults.filter(r => getCheckupCount(r) === 6).length;
+      const kChk = document.getElementById('kCheckupAll');
+      if (kChk) kChk.textContent = allResults.length ? checkupCnt : (s.checkup_all ?? '—');
       document.getElementById('kStrict').textContent = s.strict_vcp ?? '—';
       document.getElementById('kFocus').textContent = s.focus ?? '—';
       document.getElementById('kBreakout').textContent = s.breakouts ?? '—';
@@ -2757,6 +2845,8 @@
         if (stateF === 'Pre-breakout' && r.execution_state !== 'Pre-breakout') return false;
         if (stateF === 'Breakout' && !['Breakout', 'Early-post-breakout'].includes(r.execution_state)) return false;
 
+        if (activeTier === 'checkup_all' && getCheckupCount(r) < 6) return false;
+        if (activeTier === 'checkup_5plus' && getCheckupCount(r) < 5) return false;
         if (activeTier === 'strict_vcp' && !r.valid_vcp) return false;
         if (activeTier === 'focus' && !r.focus) return false;
         if (activeTier === 'setup' && !r.setup_candidate) return false;
@@ -2769,6 +2859,10 @@
       const mult = mainSortDir === 'asc' ? 1 : -1;
       rows.sort((a, b) => {
         if (mainSortKey === 'symbol') return String(a.symbol).localeCompare(String(b.symbol)) * mult;
+        if (mainSortKey === 'checkup_rank') {
+          const d = (getCheckupCount(a) - getCheckupCount(b)) * mult;
+          return d !== 0 ? d : (b.composite_score - a.composite_score);
+        }
         if (mainSortKey === 'ema_rank') {
           const d = (mainEmaScore(a) - mainEmaScore(b)) * mult;
           return d !== 0 ? d : (b.composite_score - a.composite_score);
@@ -2832,6 +2926,10 @@
         if (q && /^[A-Z.-]{1,6}$/.test(q)) {
           extraBtn = `<div style="margin-top:12px;"><button class="btn btn-primary" type="button" onclick="document.getElementById('directTicker').value='${q}'; analyzeDirectTicker(false);">列表中未見 ${q} — 點擊即時取得並診斷 ${q}</button></div>`;
         }
+        if (activeTier === 'checkup_all') {
+          body.innerHTML = `<tr><td colspan="11" class="empty-state"><strong>目前掃描池中未見同時通過全部 6 項 Minervini / VCP 技術體檢的股票</strong>可點擊上方「掃描全美 6/6 全達標股（500隻）」或「深度寬掃（1000隻）」擴大掃描範圍，或切換至「體檢 ≥ 5/6」檢視最接近完美買點的強勢股。${extraBtn}</td></tr>`;
+          return;
+        }
         body.innerHTML = `<tr><td colspan="11" class="empty-state">目前過濾條件下無符合股票，可嘗試放寬或將部分條件設為「不限」。${extraBtn}</td></tr>`;
         return;
       }
@@ -2851,6 +2949,11 @@
         const dryCls = r.dry_up_ratio != null && r.dry_up_ratio <= 0.9 ? 'text-up' : '';
         const sel = r.symbol === selectedSymbol ? 'selected' : '';
 
+        const chkCnt = getCheckupCount(r);
+        const chkBadge = chkCnt === 6
+          ? '<span class="badge b-green" style="margin-left:4px;">6/6 全達標</span>'
+          : (chkCnt === 5 ? '<span class="badge b-blue" style="margin-left:4px;">5/6</span>' : '');
+
         return `
           <tr class="${sel}" onclick="openChart('${r.symbol}')">
             <td class="mono" style="color:var(--muted)">${i + 1}</td>
@@ -2859,7 +2962,7 @@
             <td class="mono">${r.avg_vol_m.toFixed(2)}M<span class="sub-txt">$${Math.round(r.dollar_vol_m)}M/日</span></td>
             <td class="mono"><b class="${r.rs_rank >= 90 ? 'text-up' : ''}">${r.rs_rank}</b><span class="sub-txt">${r.weighted_rs >= 0 ? '+' : ''}${(r.weighted_rs || 0).toFixed(1)}%</span></td>
             <td>${emaBadge(r)}<span class="sub-txt mono">${r.ema9 ?? '—'}/${r.ema21 ?? '—'}/${r.ema50 ?? '—'}</span></td>
-            <td><span class="mono" style="font-weight:700">${r.composite_score.toFixed(1)}</span><div style="margin-top:2px;">${stateBadge(r.execution_state)}</div></td>
+            <td><span class="mono" style="font-weight:700">${r.composite_score.toFixed(1)}</span>${chkBadge}<div style="margin-top:2px;">${stateBadge(r.execution_state)}</div></td>
             <td><div style="display:flex;gap:3px;flex-wrap:wrap;margin-bottom:2px;">${tags.join('') || '<span class="badge b-gray">Stage 2</span>'}</div><span class="sub-txt mono">${cTxt}</span></td>
             <td class="mono">${pivTxt}<span class="sub-txt">${distTxt}</span></td>
             <td class="mono">${stopTxt}<span class="sub-txt ${r.risk_pct && r.risk_pct <= 8 ? 'text-up' : ''}">風險 ${riskTxt}</span></td>
@@ -3229,17 +3332,20 @@
     }
 
     function switchView(view, updateUrl = true) {
-      currentView = (view === 'screener') ? 'screener' : 'home';
+      const isCheckup = (view === 'checkup');
+      currentView = (view === 'screener' || isCheckup) ? 'screener' : 'home';
       document.getElementById('view-home').classList.toggle('active', currentView === 'home');
       document.getElementById('view-screener').classList.toggle('active', currentView === 'screener');
       const bHome = document.getElementById('sbBtn-home');
       const bScr = document.getElementById('sbBtn-screener');
+      const bChk = document.getElementById('sbBtn-checkup');
       if (bHome) bHome.classList.toggle('active', currentView === 'home');
-      if (bScr) bScr.classList.toggle('active', currentView === 'screener');
+      if (bScr) bScr.classList.toggle('active', currentView === 'screener' && !isCheckup);
+      if (bChk) bChk.classList.toggle('active', isCheckup);
       toggleSidebar(false);
 
       if (updateUrl && window.history && window.history.replaceState) {
-        const nextUrl = currentView === 'screener' ? '/screener' : '/';
+        const nextUrl = isCheckup ? '/checkup' : (currentView === 'screener' ? '/screener' : '/');
         try { window.history.replaceState({}, '', nextUrl); } catch (e) {}
       }
       if (currentView === 'home' && !marketHubLoaded) {
@@ -3251,6 +3357,19 @@
         setTimeout(drawChart, 40);
       }
       window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+
+    function openPerfectCheckupMode(autoScan = false) {
+      switchView('checkup', true);
+      resetAllUnlimited();
+      document.getElementById('sector').value = 'All';
+      document.getElementById('minPrice').value = '5';
+      document.getElementById('minMcap').value = '0';
+      document.getElementById('minVolWan').value = '10';
+      document.getElementById('maxStocks').value = '500';
+      setTier('checkup_all');
+      onFilterChange();
+      if (autoScan) startScan(false);
     }
 
     function jumpToStock(sym) {
@@ -3746,6 +3865,8 @@
       const viewParam = (params.get('view') || '').trim().toLowerCase();
       if (tickerParam) {
         jumpToStock(tickerParam);
+      } else if (window.location.pathname === '/checkup' || viewParam === 'checkup') {
+        openPerfectCheckupMode(false);
       } else if (window.location.pathname === '/screener' || viewParam === 'screener') {
         switchView('screener', false);
       } else {

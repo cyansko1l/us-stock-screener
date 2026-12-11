@@ -388,7 +388,7 @@ def format_record(r: dict, hist: list[dict], quote: dict, info: dict) -> dict[st
     trend_score_val = round(float(tt.get("raw_score", tt.get("score", 0)) or 0), 1)
     stage_info = classify_market_stage(hist, stage2_ok, trend_score_val)
 
-    return {
+    rec = {
         "symbol": r["symbol"],
         "company_name": info.get("name") or r.get("company_name") or r["symbol"],
         "sector": info.get("sector") or r.get("sector") or "Unknown",
@@ -429,6 +429,15 @@ def format_record(r: dict, hist: list[dict], quote: dict, info: dict) -> dict[st
         "sma200": _clean_num(tt.get("sma200")),
         **emas,
     }
+    verdict = evaluate_trade_suitability(rec)
+    checks = verdict.get("checks") or []
+    passed_cnt = sum(1 for c in checks if c.get("passed"))
+    total_cnt = len(checks) or 6
+    rec["checkup_passed"] = passed_cnt
+    rec["checkup_total"] = total_cnt
+    rec["checkup_all_passed"] = passed_cnt == total_cnt
+    rec["verdict_status"] = verdict.get("status", "unsuitable")
+    return rec
 
 
 def evaluate_trade_suitability(rec: dict[str, Any]) -> dict[str, Any]:
@@ -562,6 +571,19 @@ class ScreenerManager:
                 with open(SNAPSHOT_FILE, "r", encoding="utf-8") as f:
                     snap = json.load(f)
                 if isinstance(snap, dict) and snap.get("results"):
+                    snap_rows = snap.get("results", [])
+                    for row in snap_rows:
+                        if "checkup_passed" not in row:
+                            v = evaluate_trade_suitability(row)
+                            c = v.get("checks") or []
+                            p_cnt = sum(1 for x in c if x.get("passed"))
+                            t_cnt = len(c) or 6
+                            row["checkup_passed"] = p_cnt
+                            row["checkup_total"] = t_cnt
+                            row["checkup_all_passed"] = p_cnt == t_cnt
+                            row["verdict_status"] = v.get("status", "unsuitable")
+                    snap_summary = dict(snap.get("summary") or {})
+                    snap_summary["checkup_all"] = sum(1 for x in snap_rows if x.get("checkup_all_passed"))
                     with self._lock:
                         self._scan_state.update(
                             {
@@ -569,8 +591,8 @@ class ScreenerManager:
                                 "progress": 100,
                                 "message": snap.get("message", "已載入共享市場快取"),
                                 "params": snap.get("params", {}),
-                                "summary": snap.get("summary", {}),
-                                "results": snap.get("results", []),
+                                "summary": snap_summary,
+                                "results": snap_rows,
                                 "as_of_date": snap.get("as_of_date", ""),
                                 "updated_at": snap.get("updated_at", ""),
                             }
@@ -962,7 +984,7 @@ class ScreenerManager:
                     progress=100,
                     message="未找到符合基本條件的美股，請放寬股價／市值／成交量門檻。",
                     results=[],
-                    summary={"universe": 0, "analyzed": 0, "stage2": 0, "ema_bull": 0, "strict_vcp": 0, "focus": 0, "breakouts": 0},
+                    summary={"universe": 0, "analyzed": 0, "stage2": 0, "ema_bull": 0, "strict_vcp": 0, "focus": 0, "breakouts": 0, "checkup_all": 0},
                     updated_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                 )
                 return
@@ -1057,6 +1079,7 @@ class ScreenerManager:
                 "strict_vcp": sum(1 for x in clean_rows if x["valid_vcp"]),
                 "focus": sum(1 for x in clean_rows if x["focus"]),
                 "breakouts": sum(1 for x in clean_rows if x["breakout_today"]),
+                "checkup_all": sum(1 for x in clean_rows if x.get("checkup_all_passed")),
             }
 
             self._update_state(

@@ -133,7 +133,7 @@ class ScreenerHTTPHandler(BaseHTTPRequestHandler):
             self.send_error(HTTPStatus.NOT_FOUND, "ads.txt not configured")
             return
 
-        if path in ("/", "/index.html", "/screener"):
+        if path in ("/", "/index.html", "/screener", "/checkup"):
             filepath = os.path.join(STATIC_DIR, "index.html")
             if not os.path.isfile(filepath):
                 self.send_error(HTTPStatus.NOT_FOUND, "File not found")
